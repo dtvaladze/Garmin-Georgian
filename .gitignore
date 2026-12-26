@@ -1,0 +1,19 @@
+# Upstream clones (pinned by commit in docs/RESEARCH.md)
+/upstream/
+# Local device exports, Garmin fonts, builds: never commit or share
+/work/
+*.fnt
+*.tmp
+*.bin
+# Build output and environments
+bin/
+obj/
+TestResults/
+.venv/
+__pycache__/
+.pytest_cache/
+# Photos of the watch show names and messages
+/docs/evidence/*.jpg
+/docs/evidence/*.jpeg
+/docs/evidence/*.png
+/docs/evidence/*.heic

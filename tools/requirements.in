@@ -1,0 +1,4 @@
+# Font research (Phase 2 and 3). Same versions upstream pins.
+fonttools==4.63.0
+pillow==12.3.0
+pytest

@@ -1,0 +1,14 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/GarminInspect.Core/GarminInspect.Core.csproj" />
+    <Project Path="src/GarminInspect/GarminInspect.csproj" />
+  </Folder>
+  <Folder Name="/stage/">
+    <Project Path="stage/GarminStage.Core/GarminStage.Core.csproj" />
+    <Project Path="stage/GarminStage/GarminStage.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/GarminInspect.Tests/GarminInspect.Tests.csproj" />
+    <Project Path="tests/GarminStage.Tests/GarminStage.Tests.csproj" />
+  </Folder>
+</Solution>
