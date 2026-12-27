@@ -36,7 +36,7 @@ The full assignment is `CLAUDE_GARMIN_GEORGIAN.md`. Current state and next actio
 | `tools/` | Python research scripts and offline font tools (`bitmap_font.py`, `emoji_font.py`, `build_georgian.py`); pinned packages in `requirements.txt` |
 | `third_party/` | Noto Sans Georgian with its OFL licence, and the licences of the upstream projects |
 | `docs/` | Research, setup, test plan, recovery, progress |
-| `ads/facebook/` | Facebook ads: finished pictures and video, texts in `COPY.md`, sources in `source/`. Only on the owner's PC, not in the repository |
+| `ads/facebook/` | Facebook ads: finished pictures and video, texts in `COPY.md`, sources in `source/`. The music and three sounds are only on the owner's PC: ElevenLabs forbids sharing them as separate files |
 | `upstream/`, `work/` | Git-ignored: reference clones, and local exports |
 
 ## Commands

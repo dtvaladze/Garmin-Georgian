@@ -17,5 +17,10 @@ __pycache__/
 /docs/evidence/*.jpeg
 /docs/evidence/*.png
 /docs/evidence/*.heic
+# Music and sounds of the ads: ElevenLabs allows them in the video, not as separate files
+/ads/facebook/source/music.mp3
+/ads/facebook/source/buzz.mp3
+/ads/facebook/source/flip.mp3
+/ads/facebook/source/click.mp3
 # Local secrets written by `elevenlabs onboard`
 /.env

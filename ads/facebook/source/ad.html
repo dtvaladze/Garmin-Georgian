@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="ka">
+<head>
+<meta charset="utf-8">
+<title>Garmin Georgian ads</title>
+<!-- One page for all ads. render.mjs opens it and calls still(name, format) or frame(seconds).
+     Georgian on the watch is drawn here with Noto Sans Georgian (OFL); no Garmin font or logo is used. -->
+<style>
+@font-face { font-family: Geo; src: url("../../../third_party/noto-sans-georgian/NotoSansGeorgian.ttf"); font-weight: 100 900; font-stretch: 62.5% 100%; }
+:root { --red: #E5391B; --cream: #F6EFE4; --ink: #14110F; }
+* { box-sizing: border-box; margin: 0; }
+html, body { background: #000; overflow: hidden; }
+#stage { position: relative; overflow: hidden; font-family: Geo, sans-serif; color: var(--cream); }
+#stage > *, .layer > * { position: absolute; }
+.layer { position: absolute; inset: 0; overflow: hidden; }
+.caps { font-weight: 850; font-stretch: 72%; line-height: 1.02; letter-spacing: -.005em; white-space: nowrap; }
+.note { font-weight: 600; font-stretch: 88%; line-height: 1.32; }
+.shot { background-size: 100% 100%; transform-origin: 0 0; }
+.disp { position: absolute; width: 416px; height: 416px; border-radius: 50%; overflow: hidden; transform-origin: 0 0; mix-blend-mode: screen; }
+.disp .c { position: absolute; left: 0; top: 0; color: #fff; font-weight: 500; line-height: 1; white-space: pre; transform-origin: 50% 50%; text-shadow: 0 0 7px rgba(255,255,255,.28); }
+.disp svg { position: absolute; left: 0; top: 0; overflow: visible; filter: drop-shadow(0 0 3px rgba(255,255,255,.25)); }
+.watch { transform-origin: 50% 46.9%; }
+.watch img { display: block; width: 100%; }
+.num { display: grid; place-items: center; border-radius: 50%; background: var(--red); color: var(--cream); font-weight: 800; }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<script>
+const stage = document.getElementById("stage");
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const ramp = (t, a, b) => clamp((t - a) / (b - a));
+const ease = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+const out = x => 1 - Math.pow(1 - x, 3);
+const mix = (a, b, x) => a + (b - a) * x;
+// Mkhedruli to Mtavruli, the Georgian capitals. Latin and digits stay.
+const caps = s => [...s].map(c => c >= "ა" && c <= "ჰ" ? String.fromCodePoint(c.codePointAt(0) - 0x10D0 + 0x1C90) : c).join("");
+const el = (parent, cls, css, html) => {
+  const e = document.createElement("div");
+  if (cls) e.className = cls;
+  Object.assign(e.style, css || {});
+  if (html !== undefined) e.innerHTML = html;
+  parent.append(e);
+  return e;
+};
+const px = n => n + "px";
+// decoding = "sync": the picture is there when the frame is taken, never a moment later.
+function picture(parent, src, css) {
+  const i = new Image();
+  i.decoding = "sync";
+  i.src = src;
+  Object.assign(i.style, { position: "absolute", left: 0, top: 0, ...css });
+  parent.append(i);
+}
+const pen = document.createElement("canvas").getContext("2d");
+const wide = (s, size) => (pen.font = `500 ${size}px Geo`, pen.measureText(s).width);
+
+// The measured displays: centre and radius in picture pixels.
+const SHOTS = {
+  watch:    { src: "watch-long.png", w: 1664, h: 7280, x: 832, y: 3575.5, r: 527 },
+  mountain: { src: "mountain-close.png", w: 1440, h: 2560, x: 713, y: 1669, r: 258 },
+  city:     { src: "city-close.png", w: 1440, h: 2560, x: 726, y: 1464, r: 293 },
+};
+
+const MUM = { from: "დედა", dia: ["სახლში", "როდის", "მოხვალ?"], geo: ["სახლში როდის", "მოხვალ?"] };
+const TOP = { from: "გიორგი", dia: ["მწვერვალზე", "გელოდებით"], geo: ["მწვერვალზე", "გელოდებით"] };
+
+// Places every character of a line set. Returns [{c, x, y, w}] on the 416 px display.
+function place(lines, size, top, step, diamonds) {
+  const all = [];
+  lines.forEach((line, n) => {
+    const chars = [...line].map(c => ({ c, w: diamonds && c >= "ა" ? size * .93 : wide(c, size) }));
+    let x = 208 - chars.reduce((a, b) => a + b.w, 0) / 2;
+    for (const k of chars) { all.push({ ...k, x, y: top + n * step }); x += k.w; }
+    all.push({ c: " ", w: 0, x, y: top + n * step });
+  });
+  return all.filter(k => k.c !== " ");
+}
+
+const DIAMOND = s => `<svg width="${s}" height="${s}" viewBox="0 0 100 100"><path d="M50 3 97 50 50 97 3 50Z" fill="#fff"/><path d="M37 40c0-8 5.500-13.500 13.500-13.500S64 31.500 64 39c0 9-11 10-11 18.500" fill="none" stroke="#000" stroke-width="8.500"/><circle cx="53" cy="69.500" r="5.500" fill="#000"/></svg>`;
+
+// flip 0 = diamonds, as the watch shows Georgian today; 1 = Georgian letters.
+function display(parent, message, flip, on = 1) {
+  const d = el(parent, "disp", { opacity: on });
+  el(d, "", { position: "absolute", left: px(187), top: px(48), width: px(42), height: px(42), borderRadius: px(11), background: "#3E9BFF" },
+    `<svg width="42" height="42" viewBox="0 0 42 42" style="filter:none"><path d="M11 13h20a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3H20l-6 5v-5h-3a3 3 0 0 1-3-3v-9a3 3 0 0 1 3-3Z" fill="#fff"/></svg>`);
+  const parts = [
+    [place([message.from], 38, 108, 0, true), place([message.from], 38, 108, 0, false), 38, 0],
+    [place(message.dia, 47, message.dia.length > 2 ? 184 : 204, 56, true), place(message.geo, 47, 204, 60, false), 47, message.from.length],
+  ];
+  const count = message.from.length + message.dia.join("").length;
+  for (const [a, b, size, first] of parts) a.forEach((from, i) => {
+    const to = b[i], start = (first + i) / count * .6;
+    const p = clamp((flip - start) / .4), m = ease(p);
+    const x = mix(from.x + from.w / 2, to.x + to.w / 2, m), y = mix(from.y, to.y, m);
+    if (from.c < "ა" || p >= .5) {
+      const s = from.c < "ა" ? 1 : ramp(p, .5, 1);
+      const e = el(d, "c", { fontSize: px(size), width: px(to.w) }, to.c);
+      e.style.transform = `translate(${x - to.w / 2}px,${y}px) scaleX(${s})`;
+    } else {
+      const g = size * .9, e = el(d, "", { position: "absolute", left: 0, top: 0, width: px(g), height: px(g) }, DIAMOND(g));
+      e.style.transform = `translate(${x - g / 2}px,${y + size * .06}px) scaleX(${1 - ramp(p, 0, .5)})`;
+    }
+  });
+  const arc = el(d, "", { position: "absolute", inset: 0 });
+  arc.innerHTML = `<svg width="416" height="416"><path d="M371 110A190 190 0 0 1 394 165" fill="none" stroke="#fff" stroke-width="7"/></svg>`;
+  return d;
+}
+
+// A photo so that its display centre lands on (cx, cy) with radius r.
+function photo(parent, name, cx, cy, r, message, flip, on = 1, filter = "") {
+  const s = SHOTS[name], k = r / s.r;
+  const box = el(parent, "", { left: 0, top: 0, width: px(s.w), height: px(s.h), transformOrigin: "0 0", transform: `translate(${cx - s.x * k}px,${cy - s.y * k}px) scale(${k})`, isolation: "isolate" });
+  picture(box, s.src, { width: px(s.w), height: px(s.h), filter });
+  const d = display(box, message, flip, on);
+  d.style.transform = `translate(${s.x - s.r}px,${s.y - s.r}px) scale(${s.r / 208})`;
+  return box;
+}
+
+// Text that fills a width.
+function fit(parent, lines, width, css, max = 999) {
+  const e = el(parent, "caps", { fontSize: "100px", ...css }, lines.map(caps).join("<br>"));
+  const size = Math.min(max, 100 * width / e.getBoundingClientRect().width * (window.zoomed || 1));
+  e.style.fontSize = px(size);
+  return e;
+}
+
+const ONLY = "მხოლოდ Instinct 3 AMOLED 50 მმ-ისთვის", FREE = "უფასო აპი Windows-ისთვის";
+const OTHER = "არაოფიციალური", DRAWN = "სურათი საილუსტრაციოა";
+const BAND = 250;
+
+function name(parent, css) {
+  return el(parent, "", { position: "absolute", fontWeight: 800, fontStretch: "84%", lineHeight: 1.1, whiteSpace: "nowrap", ...css }, "Garmin Georgian");
+}
+function band(parent, W, top, back, front) {
+  const b = el(parent, "", { left: 0, top: px(top), width: px(W), height: px(BAND), background: back, color: front });
+  name(b, { left: px(80), top: px(30), fontSize: px(64) });
+  el(b, "note", { position: "absolute", right: px(80), top: px(39), fontSize: px(45), whiteSpace: "nowrap" }, FREE);
+  const lines = el(b, "note", { position: "absolute", left: px(80), top: px(112), fontSize: px(43), whiteSpace: "nowrap", lineHeight: 1.36 }, `${ONLY} · ${OTHER}<br>${DRAWN}`);
+  const size = Math.min(43, 43 * (W - 160) / lines.getBoundingClientRect().width);
+  lines.style.fontSize = px(size);
+  return b;
+}
+function info(parent, x, y, color, size) {
+  const b = el(parent, "", { left: px(x), top: px(y), color });
+  name(b, { position: "static", fontSize: px(size * 1.36), lineHeight: 1.25 });
+  el(b, "note", { fontSize: px(size), whiteSpace: "nowrap" }, [FREE, ONLY, `${OTHER} · ${DRAWN}`].join("<br>"));
+  return b;
+}
+
+const STILLS = {
+  // 1. Mum's message: before and after. The headline lies over the straps.
+  deda(tall, W, H) {
+    stage.style.background = "var(--red)";
+    const strap = (x, y, text) => el(stage, "caps", { left: px(x), top: px(y), fontSize: px(60), transform: "translateX(-50%)" }, caps(text));
+    if (tall) {
+      photo(stage, "watch", 300, 1300, 196, MUM, 0, 1, "grayscale(1)");
+      photo(stage, "watch", 975, 1385, 372, MUM, 1);
+      fit(stage, ["დედა რას", "გწერს?"], W - 160, { left: px(80), top: px(366) }, 268);
+      strap(300, 1574, "ადრე");
+      band(stage, W, 1800, "var(--cream)", "var(--ink)");
+    } else {
+      photo(stage, "watch", 300, 1010, 196, MUM, 0, 1, "grayscale(1)");
+      photo(stage, "watch", 975, 1098, 372, MUM, 1);
+      fit(stage, ["დედა რას", "გწერს?"], W - 160, { left: px(80), top: px(64) }, 268);
+      strap(300, 1284, "ადრე");
+      band(stage, W, H - BAND, "var(--cream)", "var(--ink)");
+    }
+  },
+  // 2. Giorgi waits at the summit.
+  mta(tall, W, H) {
+    if (tall) {
+      photo(stage, "mountain", 713, 1669, 258, TOP, 1);
+      el(stage, "", { left: 0, top: px(700), width: px(W), height: px(660), background: "radial-gradient(70% 50% at 28% 50%, rgba(16,22,30,.66), rgba(16,22,30,.42) 45%, transparent)" });
+      fit(stage, ["მწვერვალზე", "გელოდებით"], 1000, { left: px(80), top: px(338), color: "var(--ink)" }, 134);
+      info(stage, 80, 856, "#fff", 45);
+    } else {
+      photo(stage, "mountain", 713, 1254, 258, TOP, 1);
+      fit(stage, ["მწვერვალზე გელოდებით"], W - 160, { left: px(80), top: px(52), color: "var(--ink)" });
+      band(stage, W, H - BAND, "var(--cream)", "var(--ink)");
+    }
+  },
+  // 3. Three steps, with the real buttons of the app.
+  api(tall, W, H) {
+    stage.style.background = "var(--cream)";
+    stage.style.color = "var(--ink)";
+    const y = tall ? 362 : 72, top = y + (tall ? 368 : 352), k = 680 / 748, h = 622 * k, floor = tall ? 1800 : H - BAND;
+    const cy = mix(top + h, floor, .5) + 6;
+    // The strap goes up behind the app and must not show above it.
+    const under = top + 200, behind = el(stage, "", { left: 0, top: px(under), width: px(W), height: px(H - under), overflow: "hidden" });
+    photo(behind, "watch", 420, cy - under, 206, MUM, 1);
+    fit(stage, ["ქართული ასოები", "სამ ნაბიჯში"], W - 160, { left: px(80), top: px(y) }, 172);
+    const card = el(stage, "", { left: px(80), top: px(top), width: px(680), height: px(h), borderRadius: px(22), overflow: "hidden", boxShadow: "0 24px 60px rgba(20,17,15,.3)" });
+    picture(card, "app-buttons.png", { left: px(-18 * k), width: px(1842 * k), height: px(h) });
+    const step = (at, n, text, lines) => {
+      if (n) el(stage, "num", { left: px(804), top: px(at - 40), width: px(80), height: px(80), fontSize: px(48) }, n);
+      el(stage, "note", { left: px(n ? 908 : 804), top: px(at - 28 * lines), fontSize: px(47), lineHeight: px(56), whiteSpace: "nowrap" }, text);
+    };
+    step(top + 89 * k, 0, "ჯერ შეაერთე საათი", 1);
+    step(top + 238 * k, 1, "შეინახე შრიფტების<br>ასლი", 2);
+    step(top + 386 * k, 2, "ჩაწერე ქართული", 1);
+    step(cy, 3, "გადატვირთე საათი,<br>როცა აპი გეტყვის", 2);
+    band(stage, W, floor, "#C92E16", "var(--cream)");
+  },
+};
+
+function still(name, tall) {
+  const W = 1440, H = tall ? 2560 : 1800;
+  stage.replaceChildren();
+  stage.removeAttribute("style");
+  Object.assign(stage.style, { width: px(W), height: px(H) });
+  STILLS[name](tall, W, H);
+}
+
+// ---- The video: 1080 x 1920. The voice starts at 0.9 s; times below follow its words.
+const VIDEO = { W: 1080, H: 1920, seconds: 22.2 };
+function say(parent, t, a, b, lines, width, css, max) {
+  const i = out(ramp(t, a, a + .28)), o = 1 - ramp(t, b - .18, b);
+  if (t < a || t >= b) return;
+  const e = fit(parent, lines, width, { left: px(80), top: px(290), ...css }, max);
+  e.style.opacity = Math.min(i, o);
+  e.style.transform = `translateY(${mix(36, 0, i)}px)`;
+  return e;
+}
+function frame(t) {
+  const { W, H } = VIDEO;
+  stage.replaceChildren();
+  stage.removeAttribute("style");
+  Object.assign(stage.style, { width: px(W), height: px(H), background: "var(--ink)" });
+  const layer = () => { const l = el(stage, "layer"); return l; };
+
+  if (t < 4.62) {   // The street: a message arrives.
+    const l = layer(), k = mix(1, 1.13, ease(ramp(t, 0, 4.6)));
+    const buzz = t > .35 && t < .95 && !(t > .6 && t < .7) ? Math.sin(t * 190) * 5 : 0;
+    photo(l, "city", 540 + buzz, mix(1098, 1075, ramp(t, 0, 4.6)), 228 * k, MUM, 0, ramp(t, .38, .5));
+    el(l, "", { inset: 0, background: "linear-gradient(rgba(12,10,20,.72), rgba(12,10,20,.35) 34%, transparent 46%)" });
+    say(l, t, -1, 3.2, ["დედამ", "მოგწერა"], 860, {}, 190);
+    say(l, t, 3.2, 9, ["რა წერია?"], 920, {}, 190);
+  } else if (t < 12.02) {   // Close up: diamonds, then letters.
+    const l = layer(), turn = ease(ramp(t, 8.62, 9.35)), r = mix(415, 440, ramp(t, 4.6, 8.6)) - 25 * turn;
+    el(l, "", { inset: 0, background: "var(--red)", clipPath: `circle(${turn * 1500}px at 540px 1010px)` });
+    photo(l, "watch", 540, 1010, r, MUM, ramp(t, 8.8, 10.3), 1, `grayscale(${1 - turn})`);
+    say(l, t, 4.7, 8.55, ["ასოების ნაცვლად", "რომბები"], 920, {}, 170);
+    say(l, t, 9.0, 99, ["Garmin Georgian"], 920, { top: px(275) });
+    if (t > 10.1) { const n = el(l, "note", { left: px(80), top: px(418), fontSize: px(46), whiteSpace: "nowrap", opacity: ramp(t, 10.1, 10.4) }, ONLY); }
+    // The dark close-up arrives with a short push.
+    if (t < 4.86) l.style.transform = `scale(${mix(1.12, 1, out(ramp(t, 4.62, 4.86)))})`;
+  } else if (t < 15.45) {   // The app: back up, then write.
+    const l = layer(); l.style.background = "var(--cream)"; l.style.color = "var(--ink)";
+    // Two real states of the app: back-up is next, then writing is next. Only the button column shows.
+    const i = out(ramp(t, 12.02, 12.5)), k = 900 / 748, x = 90, y = mix(1500, 640, i), h = 622 * k;
+    const move = ease(ramp(t, 13.85, 14.3)), done = ramp(t, 13.68, 13.8), at = mix(186, 334, move);
+    const card = el(l, "", { left: px(x), top: px(y), width: px(900), height: px(h), borderRadius: px(28), overflow: "hidden", boxShadow: "0 30px 80px rgba(20,17,15,.35)" });
+    for (const [src, seen] of [["app-buttons-backup.png", 1], ["app-buttons.png", done]])
+      picture(card, src, { left: px(-18 * k), width: px(1842 * k), height: px(h), opacity: seen });
+    const press = Math.sin(Math.PI * ramp(t, 13.55, 13.72)) + Math.sin(Math.PI * ramp(t, 14.95, 15.12));
+    el(card, "", { position: "absolute", left: px(30 * k - 9), top: px(at * k - 9), width: px(688 * k + 18), height: px(104 * k + 18), border: "9px solid var(--red)", borderRadius: px(20), opacity: ramp(t, 12.75, 12.95) * (move > 0 && move < 1 ? Math.abs(2 * move - 1) ** 3 : 1), transform: `scale(${1 - .035 * press})` });
+    const go = ease(ramp(t, 12.35, 13)), cx = mix(1000, 780, go), cy = y + mix(1000, at * k + 78, go);
+    el(l, "", { left: px(cx), top: px(cy), transformOrigin: "0 0", transform: `scale(${1 - .14 * press})` }, `<svg width="82" height="108" viewBox="0 0 37 49"><path d="M2 2v37l9-8 6 15 7-3-6-14h13Z" fill="#fff" stroke="#14110F" stroke-width="2.500" stroke-linejoin="round"/></svg>`);
+    el(l, "note", { left: px(90), top: px(1412), fontSize: px(46), whiteSpace: "nowrap", opacity: ramp(t, 13.84, 14.1) }, "ბოლოს გადატვირთე საათი,<br>როცა აპი გეტყვის");
+    say(l, t, 12.08, 13.84, ["ჯერ შეინახე", "შრიფტების ასლი"], 920, {}, 170);
+    say(l, t, 13.84, 99, ["მერე ჩაწერე", "ქართული"], 920, {}, 170);
+  } else if (t < 18.35) {   // The ridge.
+    const l = layer(), k = mix(1.12, 1.0, ease(ramp(t, 15.45, 18.4)));
+    photo(l, "mountain", 540, mix(1300, 1270, ramp(t, 15.45, 18.4)), 212 * k, TOP, 1);
+    say(l, t, 15.55, 16.5, ["უფასოა"], 700, { color: "var(--ink)", top: px(262) }, 180);
+    say(l, t, 16.5, 99, ["ნახე, როგორ", "მუშაობს"], 920, { color: "var(--ink)", top: px(258) }, 136);
+  } else {   // The end card.
+    const l = layer(); l.style.background = "var(--red)";
+    const i = out(ramp(t, 18.35, 18.85));
+    photo(l, "watch", 540, mix(1540, 1420, i), 262, MUM, 1);
+    fit(l, ["წაიკითხე", "ქართულად"], 920, { left: px(80), top: px(232), opacity: i }, 176);
+    const strip = el(l, "", { left: 0, right: 0, top: px(640), height: px(364), background: "var(--cream)", color: "var(--ink)", transform: `translateX(${mix(-1080, 0, out(ramp(t, 18.5, 19)))}px)` });
+    name(strip, { left: px(80), top: px(26), fontSize: px(66) });
+    el(strip, "note", { position: "absolute", left: px(80), top: px(106), fontSize: px(42), whiteSpace: "nowrap", lineHeight: 1.38 }, [FREE, ONLY, OTHER, "სურათები და ხმა AI-ით არის შექმნილი"].join("<br>"));
+  }
+}
+
+async function ready() {
+  await Promise.all([500, 600, 800, 850].map(w => document.fonts.load(`${w} 40px Geo`, "აბგᲐ?")));
+  window.kept = await Promise.all([...Object.values(SHOTS).map(s => s.src), "app-buttons.png", "app-buttons-backup.png"].map(src => { const i = new Image(); i.src = src; return i.decode().then(() => i); }));
+}
+</script>
+</body>
+</html>
