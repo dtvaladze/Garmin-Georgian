@@ -84,4 +84,18 @@ public class SafetyTests
         Assert.Single(Regex.Matches(core,@"\bwatch\.Create\("));
         Assert.Single(Regex.Matches(core,@"\bwatch\.Delete\("));
     }
+
+    [Fact]
+    public void OnlyTheFactoryAndProgramOpenTheWritingConnection()
+    {
+        string directory = Path.Combine(Root(),"stage","GarminStage");
+        foreach (string name in new[] { "StagingWatch.cs","Program.cs" })
+        {
+            string file = File.ReadAllText(Path.Combine(directory,name));
+            Assert.Single(Regex.Matches(file,@"\bnew WpdStagingWatch\(id,target\)"));
+        }
+        string stage = Source("GarminStage") + Source("GarminStage.Core");
+        Assert.Equal(2,Regex.Matches(stage,@"\bnew\s+(?:[\w.:]+\.)?WpdStagingWatch\s*\(").Count);
+        Assert.DoesNotMatch(@"\bStagingWatch\s*\.\s*Open\s*\(",stage);
+    }
 }

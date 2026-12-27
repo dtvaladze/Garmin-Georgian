@@ -1,0 +1,52 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>GarminGeorgian</AssemblyName>
+    <RootNamespace>GarminGeorgian</RootNamespace>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <Version>1.0.0</Version>
+    <Product>Garmin Georgian</Product>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+    <!-- ThemeMode is marked experimental. It is the built-in Windows 11 look. -->
+    <NoWarn>$(NoWarn);WPF0001</NoWarn>
+    <!-- The two console programs are used as libraries. -->
+    <ValidateExecutableReferencesMatchSelfContained>false</ValidateExecutableReferencesMatchSelfContained>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Windows.CsWin32" Version="0.3.382">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="app.ico" />
+    <EmbeddedResource Include="..\..\third_party\noto-sans-georgian\OFL.txt" LogicalName="Noto Sans Georgian.txt" />
+    <EmbeddedResource Include="..\..\third_party\upstream-licenses\*.txt" LogicalName="%(Filename).txt" />
+    <EmbeddedResource Include="..\..\third_party\dotnet\LICENSE.txt" LogicalName="The .NET runtime.txt" />
+    <EmbeddedResource Include="..\..\third_party\dotnet\THIRD-PARTY-NOTICES.txt" LogicalName="The .NET runtime, third-party notices.txt" />
+    <InternalsVisibleTo Include="GarminGeorgian.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\GarminGeorgian.Core\GarminGeorgian.Core.csproj" />
+    <ProjectReference Include="..\..\src\GarminInspect\GarminInspect.csproj" />
+    <ProjectReference Include="..\..\stage\GarminStage\GarminStage.csproj" />
+  </ItemGroup>
+
+  <!-- Start-up files of the two console programs. The app does not start them. -->
+  <Target Name="LeaveOutConsoleConfigs" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)"
+        Condition="'%(Filename)%(Extension)' == 'garmin-inspect.runtimeconfig.json' or '%(Filename)%(Extension)' == 'garmin-stage.runtimeconfig.json'" />
+    </ItemGroup>
+  </Target>
+
+</Project>

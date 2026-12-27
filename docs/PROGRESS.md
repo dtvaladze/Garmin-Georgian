@@ -8,20 +8,25 @@ Each text size uses its own Korean font, and we added Georgian to these:
 | Where | Font | State on the watch | Georgian |
 |---|---|---|---|
 | Title line of the pop-up | `006-D8945-50` | Loaded [Verified] | Shown: a 12-letter name [Verified by photo] |
-| Message text of the pop-up | `006-D8945-13` | Loaded [Verified] | Shown: გამარჯობა and ₾, beside Korean, emoji and Latin [Verified by photo] |
+| Message text of the pop-up | `006-D8945-13` | Loaded [Verified] | Shown: all 33 letters over three lines, and ₾ beside Korean, emoji and Latin [Verified by photo] |
 | Sender on the first screen, large icon | `006-D8945-46` | Loaded [Verified] | The owner says "all good"; no photo of this screen [Reported] |
-| None found | `006-D8945-64` | Loaded [Verified] | Did not help the message text. Not needed so far |
+| None found | `006-D8945-64` | **Garmin's original again** [Verified] | Did not help the message text, so it was put back |
 
-The last read-only check (2026-12-26, 23:47 UTC): these four fonts have our builds' SHA-256, the other 60 equal the backup, no waiting file is left.
+**A restore works on this watch.** [Verified] Garmin's original `006-D8945-64` was copied back on 2026-12-26 at 23:58 UTC. After a restart the font has the
+original's size and SHA-256 `76f6669f…`, contains no Georgian, and no waiting file is left. The pop-up still draws Georgian.
 
-**Not done yet, so the project is not finished:** a proven restore, the opened message, the notification list, all 33 letters and long messages
-([acceptance](TEST-PLAN.md#d-acceptance)).
+The last reading (2026-12-27, 09:48 UTC, by the Windows app): `-50`, `-13` and `-46` have our builds' SHA-256, the other 61 fonts equal the backup.
 
-**Next action, owner:** decide whether to put Garmin's original `006-D8945-64` back. That font is not needed, and it would prove that a restore works
-on this model. Then the acceptance messages.
+**Not done yet, so the project is not finished:** photos of the first screen with the large icon, the opened message and the notification list; long
+messages; iMessage or SMS, and Messenger with the final fonts ([acceptance](TEST-PLAN.md#d-acceptance)).
 
-All 64 fonts are copied twice with identical checksums ([baseline](evidence/baseline-amoled50.md)). Four files were
-ever written to the watch, all on 2026-12-26: `006-D8945-50` at 19:10 UTC, `-64` at 22:50 UTC, `-13` at 23:21 UTC and `-46` at 23:39 UTC.
+**Next action:** with the owner's approval, restore the three originals with the [Windows app](#the-windows-app), then write the Georgian fonts again
+([steps](TEST-PLAN.md#e-the-windows-app-on-the-watch)). **Owner:** look at those views and report any
+diamonds.
+
+All 64 fonts are copied twice with identical checksums ([baseline](evidence/baseline-amoled50.md)). Five copies were
+ever made to the watch, all on 2026-12-26: the Georgian `006-D8945-50` at 19:10 UTC, `-64` at 22:50, `-13` at 23:21 and `-46` at 23:39, and Garmin's
+original `-64` at 23:58.
 
 ## Status
 
@@ -32,7 +37,7 @@ ever written to the watch, all on 2026-12-26: `006-D8945-50` at 19:10 UTC, `-64`
 | 2. Root cause | **Done** as far as possible without a change to the watch |
 | 3. Offline proof of concept | **Done** |
 | 4. Device experiment | **Worked** for the title line (`-50`) and the message text (`-13`). `-46` loaded, seen by the owner only. `-64` was the wrong font |
-| 5. Acceptance and product | Started: first real messages pass. Restore and the other views are open |
+| 5. Acceptance and product | Started: first real messages, all 33 letters and a restore pass. Other views are open. The Windows app has read the watch and backed it up; it has not written yet |
 
 ## Done
 
@@ -46,14 +51,13 @@ ever written to the watch, all on 2026-12-26: `006-D8945-50` at 19:10 UTC, `-64`
 - Reader and writer for the plain 2-bit fonts: `tools/bitmap_font.py`.
 - Georgian build: `tools/build_georgian.py`, from Noto Sans Georgian (OFL, in `third_party/`).
 - Free-space reading in the inspector.
-- Copy and restore tool `garmin-stage` for exactly these four fonts, one per restart. The full cycle install, restart, restore, restart passes
-  on a simulated watch. On the real one: check and copy only, so far.
+- Copy and restore tool `garmin-stage`. It did all five copies on the watch, one per restart. Since 2026-12-27 it accepts only `-50`, `-13` and `-46`.
 
 ## The build
 
 | | `006-D8945-50`, title line | `006-D8945-64`, use unknown | `006-D8945-13`, message text | `006-D8945-46`, sender on the first screen [Inferred] |
 |---|---|---|---|---|
-| State | **On the watch**, imported | On the watch, imported | On the watch, imported | On the watch, imported |
+| State | **On the watch**, imported | Was on the watch; original restored | On the watch, imported | On the watch, imported |
 | Original | 2,632,608 bytes, version 2.20, SHA-256 `afcfb4285c04e55a33a8f778121e977e4baddee3e96d1138ff76b6e5dbb19963` | 4,011,909 bytes, version 2.10, SHA-256 `76f6669f1fd6ef1088793526914c28060b3b06fb4d05b7243f1abbe0dfe21b89` | 3,652,189 bytes, version 2.30, SHA-256 `9e352b5e6643809bc46470b2b5b8d2b581145b5739cc3ddaab4f1c646c3e6763` | 5,288,565 bytes, version 2.00, SHA-256 `f245b54ddab8d3168497657dd365c8b6252b0d14afc29770f58a399a18c3e5af` |
 | Result | 2,644,134 bytes, same version, SHA-256 `cf041a8ac4f950cd30481773110c37cf7c029b31aa360082cfc4fd78b29655d0` | 4,028,641 bytes, same version, SHA-256 `2b015026a85dff409717058cc094f9d7f6d5fe3c8360ec9c266349a67fa0f435` | 3,668,477 bytes, same version, SHA-256 `a32fc42bd27b299b33afd95ee8846156d6374219b23db2c0095c9143805f1b83` | 5,312,013 bytes, same version, SHA-256 `0342d956af12786cb98e372103df1af2882b4d95ee28cc2ee322a12703d71418` |
 | Letter size | Noto Regular at 29.25 px; parts below the baseline shortened to 83% | Noto Regular at 36.75 px; shortened to 76% | Noto Regular at 36.75 px; shortened to 76% | Noto Regular at 44 px; shortened to 73% |
@@ -68,9 +72,25 @@ All four:
 
 Repeated builds of `-50` give the same file. The version number stays the same; the watch imported `-50` anyway.
 
+## The Windows app
+
+Asked for and approved by the owner on 2026-12-27: read the watch, back up its fonts, write the Georgian fonts, restore the originals. For the owner and
+people with the same watch. [Design](superpowers/specs/2026-12-27-windows-app-design.md), [plan](superpowers/plans/2026-12-27-windows-app.md),
+[guide](APP-GUIDE.md).
+
+- It needs no Python and contains no Garmin data: the Georgian font is the watch's own original plus 67 letters. Removing them gives the original back,
+  byte for byte. Both directions checked offline for all three fonts [Verified].
+- It can write only six known files: three Georgian fonts and their originals, by SHA-256. The writing code is the one `garmin-stage` uses.
+- After an update with unchanged fonts it warns and asks (owner's choice). If Garmin changed a font, it only makes a backup.
+- **First use on the watch, reading only** (owner, 2026-12-27, 09:48 UTC): it saved 64 fonts, 244,253,291 bytes. Compared byte for byte with both exports of
+  2026-12-26: 61 identical; `-50`, `-13` and `-46` are our Georgian builds; the originals the app recovered from them equal Garmin's. No file was waiting, and
+  the reports hold no serial number, unit ID or device path [Verified].
+- **It has not written to a watch yet.** Unknown: whether the watch loads three waiting fonts in one restart, and whether a waiting file keeps its handle between two
+  connections. If it does not, the second copy is refused before anything is sent.
+
 ## Runs on the watch
 
-All read-only, except the four approved copies. Runs 1 to 13 on 2026-12-26 (UTC); runs 1 to 4 were partial (exit code 6). Reports are in `work/inspect/`.
+All read-only, except the five approved copies. Runs 1 to 14 on 2026-12-26 (UTC), run 15 on 2026-12-27; runs 1 to 4 were partial (exit code 6). Reports are in `work/inspect/`.
 
 | Run | Result | Conclusion |
 |---|---|---|
@@ -90,6 +110,9 @@ All read-only, except the four approved copies. Runs 1 to 13 on 2026-12-26 (UTC)
 | 12 | 23:39 UTC, just before the fourth copy. Same result as run 11 | Verified: `006-D8945-46` was still the original |
 | Copy | The approved copy of the `-46` build, 23:39 UTC, exit code 0 | Verified: read back identical; the imported font unchanged |
 | 13 | 23:47 UTC, after the fourth restart, exit code 0. All four Georgian fonts have our builds' SHA-256; no `.tmp` left | Verified: `-46` imported unchanged, `-50` survived four restarts, the other 60 fonts equal the backup |
+| 14 | 23:58 UTC, just before the restore. Same result as run 13 | Verified: our `-64` was still loaded |
+| Restore | The approved copy of Garmin's original `-64`, 23:58 UTC, exit code 0 | Verified: read back identical. The effect needs a restart |
+| 15 | 00:04 UTC, after the fifth restart, exit code 0. `-64` has the original's SHA-256, is hidden and read-only; no `.tmp` left | **Verified: a restore works on this watch.** 61 fonts equal the backup, our other three are unchanged |
 
 **Why Windows refused in run 4 is unknown.** Upstream opens such files through the same Windows call, but it connects with write access and first
 lists the whole storage (`0x1007`). Options:
@@ -102,7 +125,7 @@ lists the whole storage (`0x1007`). Options:
 
 ## Main findings
 
-1. No font on the watch contains Georgian [Verified]. The diamond with `?` comes from the firmware's own Roboto [Inferred].
+1. None of the watch's original fonts contains Georgian [Verified]. The diamond with `?` comes from the firmware's own Roboto [Inferred].
 2. The Korean attempt in #61 changed a font size that no text style of that watch uses. It does not rule the Korean route out [Inferred].
 3. Pop-ups search the Korean font of the current text size for Georgian: `006-D8945-50` for the title line [Verified]. Each text size
    needs its own font.
@@ -117,8 +140,9 @@ Details: [RESEARCH.md](RESEARCH.md#root-cause).
 | Command | Result |
 |---|---|
 | `dotnet build -warnaserror` | 0 warnings, 0 errors |
-| `dotnet test` | 383 passed, 0 failed: 205 inspector, 178 copy tool |
-| `.\.venv\Scripts\python.exe -X utf8 -m unittest discover -s tools -p "test_*.py"` | 80 passed |
+| `dotnet test` | 813 passed, 0 failed, 0 skipped: 205 inspector, 334 copy tool, 274 app |
+| `app\publish.ps1` | One file, 65 MB. No Garmin font data found inside. Started without a watch: the window shows, and **Read watch** says that no watch was found |
+| `.\.venv\Scripts\python.exe -X utf8 -m unittest discover -s tools -p "test_*.py"` | 83 passed |
 | `tools\emoji_font.py` on both copies of the real emoji font | Round trip identical |
 | `tools\bitmap_font.py` on the real fonts | 53 of 54 plain 2-bit fonts identical; the other is refused as too large |
 | `tools\build_georgian.py` on the real `006-D8945-50` | Same SHA-256 every time |
@@ -137,6 +161,10 @@ Verified on the watch: read-only opening, finding all hidden fonts, and reading 
 | Mark every command as a read-only IOCTL | Documented by Microsoft; Windows otherwise refuses it on our handle | None: it asks for less access |
 | Stop the run when a transfer breaks off or the watch times out | The connection can be out of step afterwards | Unplug, reconnect, run again |
 | Published on GitHub at the owner's request (2026-12-27), without Garmin fonts, exports or photos | The repository is public | Published files can be copied by anyone, even if deleted later |
+| `garmin-stage discard` removes a waiting file only if its content is ours (2026-12-27) | The name alone does not prove who made it | A damaged copy that is not the beginning of a known file cannot be removed with our programs |
+| The app's window is drawn without the graphics card (2026-12-27) | With it, the window stayed white on the owner's PC (one NVIDIA card), and so did a tiny test program. Cause in Windows or the driver not known | None noticed: the window is small and still |
+| The app can be downloaded from GitHub's Releases page, at the owner's request (2026-12-27) | GitHub builds it from the tagged source, so no local file gets in. Marked as an early version, because it has not written to a real watch yet | Strangers can use it. It refuses other models, changes only known fonts and asks before every write |
+| The app copies up to three fonts before one restart | Fewer restarts. Every copy is still checked by itself | If the watch loads only one, `Rules.FontsPerRestart` becomes 1 |
 
 ## Blockers and open questions
 
@@ -147,11 +175,13 @@ Verified on the watch: read-only opening, finding all hidden fonts, and reading 
 - Answered: no font tool was ever used on this watch (owner, 2026-12-26). The checksums agree with that for 54 of 64 fonts;
   the other 10 have no matching published checksum.
 - Friend's fenix 8 details, with their permission. Questions are in [TEST-PLAN.md](TEST-PLAN.md).
-- I found no report of a completed restore on this model. Replacing an installed font at a restart is now shown on this watch, and a restore is
-  the same step with Garmin's file, but it is **not proven** yet. Acceptance needs one real restore. See [RECOVERY.md](RECOVERY.md).
+- Answered: a restore works on this model, shown on this watch with `006-D8945-64` (2026-12-27). See [RECOVERY.md](RECOVERY.md).
 
 ## Who did what
 
+- **The Windows app:** Codex wrote the copying of several fonts, the survey, the removal rules and the connection to Windows. Claude wrote the font code,
+  backups, log, rules, workflow, texts and window. Codex reviewed Claude's part three times; what was right and can really happen was fixed, tests first. The worst: an
+  interrupted copy in the log allowed removing any file with the same name, and a copy that broke after its check could still lead to "restart the watch".
 - **Second font:** Claude built and checked the font, wrote the documents and ran the watch. Codex extended the copy tool to it (tests first) and
   made it refuse a copy while the other font is still waiting. Claude reviewed that change and found nothing to fix.
 - **Third font:** Claude measured the photos, found the font sets and built `-13`. Codex added it to the copy tool and questioned the reasoning: `-13` is

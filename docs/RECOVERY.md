@@ -1,7 +1,9 @@
 # Recovery and its limits
 
-**Four writes have been approved and performed:** the Georgian builds of `006-D8945-50`, `-64`, `-13` and `-46`, all on 2026-12-26. Each approval
-also covers restoring Garmin's original of that font. Every other write stays blocked until the conditions below are met for it.
+**Four installations and one restore have been approved and performed.** The installations: the Georgian builds of `006-D8945-50`, `-64`, `-13` and `-46`, all on 2026-12-26. Each approval
+also covers restoring Garmin's original of that font. Garmin's original `006-D8945-64` was
+copied back the same day, and after a restart the watch had it again. Every other write stays blocked until the
+conditions below are met for it.
 
 ## What we can and cannot back up
 
@@ -12,22 +14,21 @@ also covers restoring Garmin's original of that font. Every other write stays bl
 
 ## How a font change is expected to work
 
-Steps 1 and 2 are now shown on our watch (2026-12-26, `006-D8945-50`). Step 3 is shown on a Venu 2, **not on an Instinct 3 AMOLED**:
+All three steps are shown on our watch, an Instinct 3 AMOLED 50 mm with software 16.12:
 
 1. A new bitmap font is copied to `GARMIN/ExtData/<part>.tmp`.
 2. At the next restart the watch imports it as a hidden, read-only `<part>.fnt` and removes the `.tmp`.
 3. Copying Garmin's original as `<part>.tmp` and restarting puts it back.
 
-**Would a restore work on our watch? Likely, not proven.**
+**A restore works.** On 2026-12-26 the installed Georgian `006-D8945-64.fnt` was replaced by Garmin's original, copied as `.tmp`. After a restart the
+font had the original's size and SHA-256 again. [Verified] Limits of this result:
 
-- On a Venu 2, upstream put the original 27 px font back this way and Georgian became boxes again. [Reported, on real hardware]
-- On an Instinct 3 AMOLED 45 mm, reports before and after #61 show the stock Korean font replaced by a changed one, both read-only `.fnt`
-  files of the same name. So this model does replace an installed font at a restart. [Verified in the reports]
-- On our own watch the installed `006-D8945-50.fnt` was replaced by our build, confirmed by SHA-256. [Verified]
-- A restore is the same step with Garmin's original file. Nobody has reported doing it on this model. [Inferred]
+- It was done once, for one font, on one watch and one software version.
+- `-64` is a font for which Garmin's catalog has no matching checksum. The file is the one read from this watch before any change.
+- On a Venu 2, upstream reports the same for another font. [Reported]
 
-**If a restore failed,** the watch would keep a font with every original character unchanged plus 66 Georgian letters and ₾, provided the
-import itself was sound.
+**If a later restore failed,** the watch would keep a font with every original character unchanged plus 66 Georgian letters and ₾, provided the
+import itself was sound. A damaged import could leave something else.
 
 The fenix 6X project works differently: it deletes the `.fnt` and writes a new one. **We will not do that.** Deleting the
 imported font would leave nothing to fall back on.
@@ -36,7 +37,7 @@ imported font would leave nothing to fall back on.
 
 | Risk | What we know |
 |---|---|
-| Restore fails on this model | Not reported by anyone on an Instinct 3 AMOLED. See above for why it should work and what would be left. |
+| Restore fails | It worked once on this watch. Another model or software version may behave differently. |
 | Slow or frozen first start | The Solar project saw a blank or frozen screen for a few minutes with about 13 MB of new fonts. `006-D8945-50` is 2.6 MB, `006-D8945-64` 4.0 MB. |
 | Cable pulled or crash during a copy | A partial `.tmp` could be left behind and imported at the next restart. |
 | Korean text damaged | The candidate file holds the Korean letters for this text size. The build leaves them unchanged. |
@@ -52,7 +53,7 @@ imported font would leave nothing to fall back on.
 | 4 | Build keeps every original character and passes the offline checks | Met: `tools/build_georgian.py`, confirmed by a second reader | Met: the same |
 | 5 | Enough free space on the watch | Met: 2.1 GB free on 2026-12-26; the file has 2.6 MB | Met: 2.1 GB free; the file has 4.0 MB |
 | 6 | Write and restore steps written down and rehearsed on a fake watch | Met: [the steps](#the-steps), rehearsed by the tests in `tests/GarminStage.Tests` | Met: the same tool and tests |
-| 7 | Owner approves, by file name, the write **and** the matching restore | Met on 2026-12-26. Copy used; restore still available | Met on 2026-12-26. Copy used; restore still available |
+| 7 | Owner approves, by file name, the write **and** the matching restore | Met on 2026-12-26. Copy used; restore not used, still available | Met on 2026-12-26. Copy and restore both used; this font can no longer be written |
 
 **`006-D8945-13`**: conditions 1, 2, 4, 5 and 6 are met as for `-64`. Condition 3 has the same gap: the catalog has only 2.20, the
 watch has 2.30; the size equals report #33. Condition 7 was met on 2026-12-26; copy used, restore still available.
@@ -60,16 +61,21 @@ watch has 2.30; the size equals report #33. Condition 7 was met on 2026-12-26; c
 **`006-D8945-46`**: conditions 1, 2, 4, 5 and 6 are met as for the others; the file has 5.3 MB. Condition 3 is met: its MD5 equals
 Garmin's catalog. Condition 7 was met on 2026-12-26; copy used, restore still available.
 
+**Inside the Windows app** condition 2 is simpler: one backup is enough, because the app accepts an original only with the exact SHA-256 above. If the
+watch already holds a Georgian version, the app gets the original back by removing the added letters; the result must have that SHA-256 too.
+
 Condition 7 covers nothing else. Discarding a waiting file or installing again later needs its own approval.
 
 ## The steps
 
-`garmin-stage` is separate from the inspector and is the only program here that can write. It accepts only model `006-B4587-00` with
+The Windows app does all of this with buttons ([guide](APP-GUIDE.md)). The commands below remain for repairs.
+
+`garmin-stage` is separate from the inspector. Only it and the app, which uses the same writing code, can write. It accepts only model `006-B4587-00` with
 software 16.12, and only the two files of each font below, by SHA-256. It never overwrites or retries. **Nobody runs it without the owner's approval of that step.**
 
 ```powershell
 $stage = ".\stage\GarminStage\bin\Debug\net10.0-windows\garmin-stage.exe"
-$part = "006-D8945-64"      # or 006-D8945-50
+$part = "006-D8945-50"      # or 006-D8945-13, 006-D8945-46
 $build = "work\build\$part\$part.georgian.fnt"
 $original = "work\inspect\20261226-163903\fonts\$part.fnt"
 ```
@@ -77,15 +83,15 @@ $original = "work\inspect\20261226-163903\fonts\$part.fnt"
 | Font | Install code | Restore code |
 |---|---|---|
 | `006-D8945-50` | `install-006-D8945-50-cf041a8ac4f9` | `restore-006-D8945-50-afcfb4285c04` |
-| `006-D8945-64` | `install-006-D8945-64-2b015026a85d` | `restore-006-D8945-64-76f6669f1fd6` |
 | `006-D8945-13` | `install-006-D8945-13-a32fc42bd27b` | `restore-006-D8945-13-9e352b5e6643` |
 | `006-D8945-46` | `install-006-D8945-46-0342d956af12` | `restore-006-D8945-46-f245b54ddab8` |
 
-One font per restart. The tool refuses to copy while a file of the other font is waiting.
+One font per restart with this tool; it refuses to copy while any other file is waiting. The app can copy all three before one restart. That the
+watch loads three at once is **not proven yet**. `006-D8945-64` is back to its original and can no longer be written.
 
 **Install**
 
-1. Sync with Garmin Connect. Turn off automatic updates. Charge the watch to at least 50%. Close Garmin Express and Explorer.
+1. Turn off automatic updates. Sync with Garmin Connect. Charge the watch to at least 50%. Close Garmin Express and Explorer.
 2. Check only, writes nothing: `& $stage install --part $part --file $build`
 3. Copy: `& $stage install --part $part --file $build --approve CODE`
 4. Only after "staged and verified": unplug, then restart the watch by holding **CTRL**. Allow up to 10 minutes.
@@ -99,7 +105,8 @@ One font per restart. The tool refuses to copy while a file of the other font is
 3. Unplug, restart and inspect as above. Expected: the SHA-256 of the original.
 
 **If a copy ends as "Unverified":** do not unplug or restart. A waiting file can be removed with
-`& $stage discard --part $part --approve "discard-$part"`, after asking. It removes only the waiting `.tmp` of that font, never an imported font.
+`& $stage discard --part $part --file $build --approve "discard-$part"`, after asking. `--file` is the file that was being copied: `$build` after an
+interrupted install, `$original` after an interrupted restore. Half a copy is removed only if it is the beginning of that file. It removes only the waiting `.tmp` of that font, never an imported font.
 
 | Exit code | Meaning |
 |---|---|

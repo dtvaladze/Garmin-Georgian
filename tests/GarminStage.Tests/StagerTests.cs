@@ -14,9 +14,6 @@ public class StagerTests
             new StageTarget("006-B4587-00","16.12","006-D8945-50",
                 "afcfb4285c04e55a33a8f778121e977e4baddee3e96d1138ff76b6e5dbb19963",2632608,
                 "cf041a8ac4f950cd30481773110c37cf7c029b31aa360082cfc4fd78b29655d0",2644134),
-            new StageTarget("006-B4587-00","16.12","006-D8945-64",
-                "76f6669f1fd6ef1088793526914c28060b3b06fb4d05b7243f1abbe0dfe21b89",4011909,
-                "2b015026a85dff409717058cc094f9d7f6d5fe3c8360ec9c266349a67fa0f435",4028641),
             new StageTarget("006-B4587-00","16.12","006-D8945-13",
                 "9e352b5e6643809bc46470b2b5b8d2b581145b5739cc3ddaab4f1c646c3e6763",3652189,
                 "a32fc42bd27b299b33afd95ee8846156d6374219b23db2c0095c9143805f1b83",3668477),
@@ -181,6 +178,86 @@ public class StagerTests
     }
 
     [Theory]
+    [InlineData(StageStep.Install,"D999999.tmp",true)]
+    [InlineData(StageStep.Restore,"D999999.tmp",false)]
+    [InlineData(StageStep.Install,"SECRET.TmP",false)]
+    [InlineData(StageStep.Restore,"SECRET.TMP",true)]
+    public void ForeignWaitingFileBlocksInstallAndRestore(StageStep step, string name, bool hidden)
+    {
+        var w = new FakeWatch();
+        if (step == StageStep.Restore) w.Put(Imported,Part + ".fnt",Build,true);
+        w.Put(6,name,[7],hidden);
+        if (!hidden) w.OrdinaryOnly.Add(6);
+        Assert.Contains("waiting file",Refused(w,step),StringComparison.OrdinalIgnoreCase);
+        if (step == StageStep.Restore)
+            Assert.Contains("waiting file",Refused(w,step,allowUnexpected:true),StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(6u,w.Reads);
+    }
+
+    [Theory]
+    [InlineData("missing")]
+    [InlineData("alias")]
+    [InlineData("duplicate")]
+    [InlineData("folder")]
+    [InlineData("unreadable")]
+    [InlineData("unknown")]
+    public void OtherImportMustBeUniqueExactAndKnown(string fault)
+    {
+        var w = new FakeWatch();
+        switch (fault)
+        {
+            case "missing": w.Objects.Remove(8); break;
+            case "alias": w.Put(8,"D123402.fnt",SecondOriginal); break;
+            case "duplicate": w.Put(9,"D123402.FNT",SecondOriginal); break;
+            case "folder": w.Objects[9] = new(9,Storage,Ext,SecondPart + ".fnt",true,null); break;
+            case "unreadable": w.ReadFailure = h => h == 8 ? new IOException("SECRET") : null; break;
+            case "unknown": w.Data[8][0]++; break;
+        }
+        Refused(w);
+        w.Put(Imported,Part + ".fnt",Build,true);
+        Refused(w,StageStep.Restore);
+        Assert.Equal(StageOutcome.StagedVerified,w.Run(StageStep.Restore,allowUnexpected:true).Outcome);
+    }
+
+    [Fact]
+    public void RestoreOverrideStillWorksWithoutAnyImportedFonts()
+    {
+        var w = new FakeWatch([]);
+        w.Objects.Remove(6);
+        w.Objects.Remove(7);
+        Refused(w,StageStep.Restore);
+        var result = w.Run(StageStep.Restore,allowUnexpected:true);
+        Unverified(result);
+        Assert.Equal(StageReach.Committed,result.Reach);
+        Assert.Equal(Original,w.Data[Waiting]);
+        w.Restart();
+        Assert.Equal([Original],w.ImportedContents());
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(long.MaxValue)]
+    public void InvalidRemainingSpaceCannotReduceTheReserve(long remaining)
+    {
+        var w = new FakeWatch { Free = Build.Length + 16 * 1024 * 1024 - 1 };
+        var result = Tool.Run(StageStep.Install,w.OpenRead,w.OpenWrite,Build,context:new([],remaining));
+        Assert.Equal((StageOutcome.NotWritten,StageReach.NothingSent),(result.Outcome,result.Reach));
+        Assert.DoesNotContain("write",w.Sessions);
+    }
+
+    [Fact]
+    public void ContextCannotAuthorizeOverwritingTheCurrentPart()
+    {
+        var w = new FakeWatch();
+        w.Put(Waiting,Name,Build);
+        var file = new StagedFile(Part,Waiting,Name,Build.Length,Hash(Build));
+        var result = Tool.Run(StageStep.Install,w.OpenRead,w.OpenWrite,Build,context:new([file]));
+        Assert.Equal((StageOutcome.NotWritten,StageReach.NothingSent),(result.Outcome,result.Reach));
+        Assert.DoesNotContain("write",w.Sessions);
+        Assert.Equal(0,w.Creates);
+    }
+
+    [Theory]
     [InlineData(StageStep.Install,SecondPart + ".tmp",true)]
     [InlineData(StageStep.Install,"d123402.TMP",false)]
     [InlineData(StageStep.Restore,"006-d1234-02.TmP",false)]
@@ -223,6 +300,170 @@ public class StagerTests
         Assert.Equal(Waiting,w.Deleted?.Handle);
         Assert.DoesNotContain(9u,w.Reads);
         Assert.Equal(SecondBuild,w.Data[9]);
+    }
+
+    [Theory]
+    [InlineData("empty")]
+    [InlineData("prefix")]
+    [InlineData("other part")]
+    [InlineData("wrong hash")]
+    public void DiscardRefusesForeignContent(string content)
+    {
+        var w = new FakeWatch();
+        w.Put(Waiting,Name,content switch
+        {
+            "empty" => [],
+            "prefix" => Build[..^1],
+            "other part" => SecondBuild,
+            _ => new byte[Build.Length]
+        });
+        Refused(w,StageStep.Discard);
+        Assert.Contains(Waiting,w.Reads);
+        Assert.True(w.Objects.ContainsKey(Waiting));
+    }
+
+    [Fact]
+    public void DiscardChecksOwnershipBeforeProtection()
+    {
+        var w = new FakeWatch { ProtectionFailure = Fault(true) };
+        w.Put(Waiting,Name,[1,2]);
+        Assert.Contains("content",Refused(w,StageStep.Discard),StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(Waiting,w.Reads);
+    }
+
+    [Fact]
+    public void DiscardChecksContentsAgainInTheWritingSession()
+    {
+        var w = new FakeWatch();
+        w.Put(Waiting,Name,Build);
+        w.OpeningWrite = () => w.Data[Waiting][0]++;
+        Assert.Equal(StageOutcome.NotDeleted,w.Run(StageStep.Discard).Outcome);
+        Assert.Equal(2,w.Reads.Count(h => h == Waiting));
+        Assert.Equal(0,w.Deletes);
+    }
+
+    [Fact]
+    public void DiscardRemovesAKnownBeginning()
+    {
+        var w = new FakeWatch();
+        w.Put(Waiting,Name,Build[..^1]);
+        w.Put(9,"D999999.tmp",[1,2],true);
+        var result = Tool.Run(StageStep.Discard,w.OpenRead,w.OpenWrite,context:new([],KnownFiles:[Original,Build]));
+        Assert.Equal(StageOutcome.Discarded,result.Outcome);
+        Assert.Equal(Waiting,w.Deleted?.Handle);
+        Assert.Equal(1,w.Deletes);
+        Assert.Equal(0,w.Creates);
+        Assert.DoesNotContain(9u,w.Reads);
+        Assert.Equal(new byte[] { 1,2 },w.Data[9]);
+        Assert.Equal(Original,w.Data[Imported]);
+    }
+
+    // After a broken copy the watch may still list the size that was announced.
+    [Theory]
+    [InlineData(5,false,false)]
+    [InlineData(5,true,true)]
+    [InlineData(0,true,true)]
+    [InlineData(0,false,false)]
+    public void AHalfCopyListedWithItsFullSizeCanBeRemoved(int length, bool interrupted, bool removed)
+    {
+        var w = new FakeWatch();
+        w.Put(Waiting,Name,Build[..length]);
+        w.Objects[Waiting] = w.Objects[Waiting] with { Size = Build.Length };
+        var part = StageSurvey.Read(w.OpenRead(),Targets).Parts[0];
+        Assert.Equal(Build[..length],Assert.Single(part.Waiting).Content);
+        var result = Tool.Run(StageStep.Discard,w.OpenRead,w.OpenWrite,context:new([],KnownFiles:[Build],Interrupted:interrupted));
+        Assert.Equal(removed ? StageOutcome.Discarded : StageOutcome.NotDeleted,result.Outcome);
+        Assert.Equal(removed ? 1 : 0,w.Deletes);
+    }
+
+    // An interrupted copy is a reason to look closely, never a proof that the file is ours.
+    [Theory]
+    [InlineData("unreadable")]
+    [InlineData("other content")]
+    [InlineData("start of a larger file")]
+    [InlineData("more than announced")]
+    [InlineData("empty, larger announced")]
+    [InlineData("whole, other size announced")]
+    [InlineData("the watch says larger")]
+    [InlineData("the watch knows no size")]
+    public void DiscardNeedsProofEvenAfterAnInterruption(string kind)
+    {
+        foreach (bool interrupted in (bool[])[false,true])
+        {
+            var w = new FakeWatch();
+            w.Put(Waiting,Name,kind switch
+            {
+                "other content" => [1,2,3], "empty, larger announced" => [], "whole, other size announced" => Build, _ => Build[..4]
+            });
+            var listed = w.Objects[Waiting];
+            switch (kind)
+            {
+                case "unreadable": w.ReadFailure = h => h == Waiting ? new UnauthorizedAccessException("SECRET") : null; break;
+                case "more than announced": w.Objects[Waiting] = listed with { Size = 3 }; break;
+                case "the watch says larger": w.WatchSays[Waiting] = listed with { Size = 999 }; break;
+                case "the watch knows no size": w.WatchSays[Waiting] = listed with { Size = null }; break;
+                case "other content": break;
+                default: w.Objects[Waiting] = listed with { Size = 999 }; break;
+            }
+            var result = Tool.Run(StageStep.Discard,w.OpenRead,w.OpenWrite,context:new([],KnownFiles:[Original,Build],Interrupted:interrupted));
+            Assert.Equal(StageOutcome.NotDeleted,result.Outcome);
+            Assert.DoesNotContain("SECRET",result.Message);
+            Assert.Equal(0,w.Deletes);
+        }
+    }
+
+    [Theory]
+    [InlineData("disconnect")]
+    [InlineData("busy")]
+    [InlineData("end of stream")]
+    [InlineData("unfinished")]
+    [InlineData("invalid reference")]
+    [InlineData("protected")]
+    [InlineData("unknown protection")]
+    [InlineData("alias")]
+    [InlineData("duplicate")]
+    public void InterruptedDoesNotBypassTheOtherDiscardChecks(string fault)
+    {
+        var w = new FakeWatch();
+        w.Put(Waiting,Name,Build);
+        var context = new StageContext([],KnownFiles:[Build],Interrupted:true);
+        switch (fault)
+        {
+            case "disconnect": w.ReadFailure = h => h == Waiting ? Fault(true) : null; break;
+            case "busy": w.ReadFailure = h => h == Waiting ? new IOException("SECRET",unchecked((int)0x80070020)) : null; break;
+            case "end of stream": w.ReadFailure = h => h == Waiting ? new EndOfStreamException("SECRET") : null; break;
+            case "unfinished": w.ReadFailure = h => h == Waiting ? new DeviceDataException("SECRET") { WindowsError = 5 } : null; break;
+            case "invalid reference": context = context with { KnownFiles = [SecondBuild] }; break;
+            case "protected": w.Hidden.Add(Waiting); break;
+            case "unknown protection": w.ProtectionUnknown = true; break;
+            case "alias": w.Put(Waiting,"D123401.tmp",Build); break;
+            case "duplicate": w.Put(9,Name,Build); break;
+        }
+        var result = Tool.Run(StageStep.Discard,w.OpenRead,w.OpenWrite,context:context);
+        Assert.Equal(StageOutcome.NotDeleted,result.Outcome);
+        Assert.DoesNotContain("SECRET",result.Message);
+        Assert.DoesNotContain("write",w.Sessions);
+        Assert.Equal(0,w.Deletes);
+    }
+
+    [Theory]
+    [InlineData("between sessions")]
+    [InlineData("during import check")]
+    [InlineData("watch size")]
+    public void DiscardRefusesAChangedFileEvenAfterAnInterruption(string when)
+    {
+        var w = new FakeWatch();
+        w.Put(Waiting,Name,Build);
+        if (when == "between sessions") w.OpeningWrite = () => w.Data[Waiting][0]++;
+        if (when == "watch size") w.WatchSays[Waiting] = w.Objects[Waiting] with { Size = 1 };
+        if (when == "during import check") w.Transfer = (h,b) =>
+        {
+            if (h == Imported && w.Sessions.Contains("write")) w.Data[Waiting][0]++;
+            return b;
+        };
+        var result = Tool.Run(StageStep.Discard,w.OpenRead,w.OpenWrite,context:new([],Interrupted:true));
+        Assert.Equal(StageOutcome.NotDeleted,result.Outcome);
+        Assert.Equal(0,w.Deletes);
     }
 
     [Fact]
@@ -494,7 +735,7 @@ public class StagerTests
     {
         var w = new FakeWatch();
         w.Put(Waiting,Name,Build);
-        // The last read before the deletion is the imported font in the writing session.
+        // Change protection after the writing session's first protection check.
         w.Transfer = (h,b) =>
         {
             if (h == Imported && w.Sessions.Contains("write")) w.Hidden.Add(Waiting);
@@ -578,7 +819,7 @@ public class StagerTests
     public void DiscardOnlyTheVisibleWaitingObject()
     {
         var w = new FakeWatch { Free = null };
-        w.Put(Waiting,Name,[1,2]);
+        w.Put(Waiting,Name,Original);
         w.OrdinaryOnly.Add(Waiting);
         var expected = w.Objects[Waiting];
         Assert.Equal(StageOutcome.Discarded,w.Run(StageStep.Discard).Outcome);

@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Data\georgian-letters.dat" LogicalName="georgian-letters.dat" />
+    <InternalsVisibleTo Include="GarminGeorgian.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\stage\GarminStage.Core\GarminStage.Core.csproj" />
+  </ItemGroup>
+
+</Project>

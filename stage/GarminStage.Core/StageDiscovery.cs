@@ -2,8 +2,8 @@ using GarminInspect.Core;
 
 namespace GarminStage.Core;
 
-internal record StageLayout(MtpObject Manifest, MtpObject Ext, MtpObject[] Imported,
-    FoundFont[] Waiting, bool OtherWaiting, IReadOnlyCollection<uint> Handles);
+internal record StageLayout(MtpObject Manifest, MtpObject Ext, ILookup<string?,MtpObject> Imports,
+    FoundFont[] Waiting, FoundFont[] AllWaiting, IReadOnlyCollection<uint> Handles);
 
 // Discovery tolerates incomplete listings for inspection. Here every listed handle must
 // resolve, and a probe cannot substitute for a failed listing. Keep the directory itself
@@ -12,6 +12,8 @@ internal sealed class StageDiscovery(IReadOnlyMtpSource source, string part, IRe
     : IReadOnlyMtpSource
 {
     private readonly Dictionary<uint,(uint Storage,uint Parent)> listed = [];
+    private readonly Dictionary<uint,MtpObject> waiting = [];
+    private readonly HashSet<uint> visible = [];
     private MtpObject? root, ext;
 
     public StageLayout Locate()
@@ -22,12 +24,11 @@ internal sealed class StageDiscovery(IReadOnlyMtpSource source, string part, IRe
         if (ext == null || layout.Info.FoundBy == "not_found" || layout.Info.VendorListing != "used")
             throw new DeviceDataException("Incomplete ExtData listings.");
 
-        static bool IsWaiting(FoundFont f) => f.File.Name.EndsWith(".tmp",StringComparison.OrdinalIgnoreCase);
-        var files = layout.Fonts.ToLookup(f => FontNames.Part(f.File.Name));
-        var imported = files[part].Where(f => f.File.Name.EndsWith(".fnt",StringComparison.OrdinalIgnoreCase));
-        var waiting = files[part].Where(IsWaiting);
-        bool otherWaiting = targets.Any(t => t.Part != part && files[t.Part].Any(IsWaiting));
-        return new(layout.Manifest,ext,imported.Select(f => f.File).ToArray(),waiting.ToArray(),otherWaiting,listed.Keys);
+        var imports = layout.Fonts.Select(f => f.File).Where(f => f.Name.EndsWith(".fnt",StringComparison.OrdinalIgnoreCase))
+            .ToLookup(f => FontNames.Part(f.Name));
+        var all = waiting.Values.Where(f => f.Parent == ext.Handle && f.Storage == ext.Storage)
+            .Select(f => new FoundFont(f,!visible.Contains(f.Handle))).ToArray();
+        return new(layout.Manifest,ext,imports,all.Where(f => FontNames.Part(f.File.Name) == part).ToArray(),all,listed.Keys);
     }
 
     private IReadOnlyList<uint> Track(uint storage, uint parent, IReadOnlyList<uint> handles)
@@ -42,8 +43,12 @@ internal sealed class StageDiscovery(IReadOnlyMtpSource source, string part, IRe
     }
 
     public IReadOnlyList<uint> StorageIds() => source.StorageIds();
-    public IReadOnlyList<uint> Children(uint storage, uint parent) =>
-        Track(storage,parent,source.Children(storage,parent));
+    public IReadOnlyList<uint> Children(uint storage, uint parent)
+    {
+        var handles = Track(storage,parent,source.Children(storage,parent));
+        if (parent == ext?.Handle) visible.UnionWith(handles);
+        return handles;
+    }
     public IReadOnlyList<ushort>? TryDeviceInfo() => source.TryDeviceInfo();
     public IReadOnlyList<uint>? TryGarminObjectIds(uint storage, uint parent) =>
         source.TryGarminObjectIds(storage,parent) is { } ids ? Track(storage,parent,ids) : null;
@@ -58,8 +63,12 @@ internal sealed class StageDiscovery(IReadOnlyMtpSource source, string part, IRe
         if (item == null || item.Handle != handle) return null;
         if (ReadPolicy.IsGarmin(item)) root = item;
         if (root != null && ReadPolicy.IsExtData(item,root)) ext = item;
-        if (item.IsFolder && item.Parent == ext?.Handle && FontNames.Part(item.Name) == part)
+        if (item.IsFolder && item.Parent == ext?.Handle && FontNames.Part(item.Name) is string folderPart &&
+            (folderPart == part || targets.Any(t => t.Part == folderPart)))
             throw new DeviceDataException("Resource name used by a folder.");
+        // Discovery drops names outside the font allowlist. They can still block a write.
+        if (!item.IsFolder && item.Name.EndsWith(".tmp",StringComparison.OrdinalIgnoreCase))
+            waiting[handle] = item;
         return item;
     }
 

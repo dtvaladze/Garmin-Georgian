@@ -7,7 +7,7 @@ said so. **[Inferred]** our reasoning. **[Unknown]** nobody has shown it.
 
 ## Summary
 
-1. **Cause.** No font on the watch contains Georgian [Verified]. The watch then draws Roboto's own "unknown character" symbol, which is
+1. **Cause.** None of the watch's original fonts contains Georgian [Verified]. The watch then draws Roboto's own "unknown character" symbol, which is
    in none of the 64 font files, so it comes from the firmware [Inferred from the photo](#root-cause).
 2. **Why the Korean attempt (#61) failed.** It imported correctly, but it changed a 25 px font, a size that matches no text style of that
    watch. It does not show that the Korean route fails [Inferred].

@@ -1,0 +1,35 @@
+# Builds GarminGeorgian.exe from this source and puts it on the Releases page. Starts only when a version tag such as v1.0.0 is pushed.
+name: Release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: The tag must be the version of the app
+        run: |
+          $version = ([xml](Get-Content app/GarminGeorgian/GarminGeorgian.csproj)).SelectSingleNode('//Version').InnerText
+          if ($env:GITHUB_REF_NAME -ne "v$version") { throw "Tag $env:GITHUB_REF_NAME, app version $version" }
+      # The window tests need the fonts of Windows 11. Run them on a PC before tagging.
+      - run: dotnet test GarminGeorgian.slnx --filter "FullyQualifiedName!~WindowTests"
+      - run: app\publish.ps1
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $hash = (Get-FileHash work/app/GarminGeorgian.exe).Hash.ToLowerInvariant()
+          (Get-Content -Raw app/RELEASE-NOTES.md) + "`nSHA-256: ``$hash```n" | Set-Content notes.md
+          gh release create $env:GITHUB_REF_NAME work/app/GarminGeorgian.exe --verify-tag --prerelease --title "Garmin Georgian $env:GITHUB_REF_NAME" --notes-file notes.md
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

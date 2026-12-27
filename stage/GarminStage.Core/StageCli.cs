@@ -7,8 +7,9 @@ public static class StageCli
     private static string Usage(IReadOnlyList<StageTarget> targets) => $"""
         garmin-stage install --part PART --file PATH [--approve CODE]
         garmin-stage restore --part PART --file PATH [--allow-unexpected] [--approve CODE]
-        garmin-stage discard --part PART [--approve CODE]
+        garmin-stage discard --part PART [--file PATH] [--approve CODE]
         PART must be {string.Join(" or ",targets.Select(t => t.Part))}.
+        For a partial copy, supply the complete original or build with --file.
         Omit --approve for a read-only check.
         """;
 
@@ -40,7 +41,7 @@ public static class StageCli
             switch (option)
             {
                 case "--part" when part == null: part = args[i]; break;
-                case "--file" when step != StageStep.Discard && file == null: file = args[i]; break;
+                case "--file" when file == null: file = args[i]; break;
                 case "--approve" when approval == null: approval = args[i]; break;
                 default: return null;
             }
@@ -53,14 +54,16 @@ public static class StageCli
         ? "discard-" + target.Part
         : $"{step.ToString().ToLowerInvariant()}-{target.Part}-{target.Hash(step)[..12]}";
 
-    private static byte[] ReadFile(string path, long size, Func<string,Stream> open)
+    private static byte[] ReadFile(string path, StageTarget target, StageStep step, Func<string,Stream> open)
     {
-        if (size is <= 0 or > FontStream.Limit) throw new InvalidDataException();
+        long size = step == StageStep.Discard ? target.OriginalBytes : target.Size(step);
+        long other = step == StageStep.Discard ? target.BuildBytes : size;
+        if (size is <= 0 or > FontStream.Limit || other is <= 0 or > FontStream.Limit) throw new InvalidDataException();
         using var stream = open(path);
-        byte[] bytes = new byte[size];
-        stream.ReadExactly(bytes);
-        if (stream.ReadByte() != -1) throw new InvalidDataException();
-        return bytes;
+        byte[] bytes = new byte[Math.Max(size,other)];
+        int read = stream.ReadAtLeast(bytes,bytes.Length,throwOnEndOfStream:false);
+        if (read != size && read != other || stream.ReadByte() != -1) throw new InvalidDataException();
+        return read == bytes.Length ? bytes : bytes[..read];
     }
 
     public static int Run(string[] args, Func<IReadOnlyList<string>> enumerate,
@@ -82,10 +85,20 @@ public static class StageCli
         }
 
         var stager = new Stager(target,targets);
-        byte[] data;
+        byte[] data = [];
+        StageContext? context = null;
         try
         {
-            data = request.File == null ? [] : ReadFile(request.File,target.Size(request.Step),openFile ?? File.OpenRead);
+            if (request.File != null)
+            {
+                var local = ReadFile(request.File,target,request.Step,openFile ?? File.OpenRead);
+                if (request.Step == StageStep.Discard)
+                {
+                    WaitingRules.RequireKnown(target,local);
+                    context = new([],KnownFiles:[local]);
+                }
+                else data = local;
+            }
             stager.RequireLocal(request.Step,data,request.AllowUnexpected);
         }
         catch (Exception)
@@ -107,7 +120,7 @@ public static class StageCli
             {
                 StageCheck check;
                 using (var source = openRead(id))
-                    check = stager.Check(source,request.Step,data,request.AllowUnexpected);
+                    check = stager.Check(source,request.Step,data,request.AllowUnexpected,context);
                 if (!check.Passed)
                 {
                     errors.WriteLine(check.Message);
@@ -125,7 +138,7 @@ public static class StageCli
                 if (Select() != id) throw new DeviceDataException("Device selection changed.");
                 return openWrite(id,target);
             }
-            result = stager.Run(request.Step,() => openRead(id),OpenWriter,data,request.AllowUnexpected);
+            result = stager.Run(request.Step,() => openRead(id),OpenWriter,data,request.AllowUnexpected,context);
         }
         catch (Exception e)
         {

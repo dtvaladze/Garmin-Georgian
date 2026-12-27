@@ -1,4 +1,8 @@
 <Solution>
+  <Folder Name="/app/">
+    <Project Path="app/GarminGeorgian.Core/GarminGeorgian.Core.csproj" />
+    <Project Path="app/GarminGeorgian/GarminGeorgian.csproj" />
+  </Folder>
   <Folder Name="/src/">
     <Project Path="src/GarminInspect.Core/GarminInspect.Core.csproj" />
     <Project Path="src/GarminInspect/GarminInspect.csproj" />
@@ -8,6 +12,7 @@
     <Project Path="stage/GarminStage/GarminStage.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/GarminGeorgian.Tests/GarminGeorgian.Tests.csproj" />
     <Project Path="tests/GarminInspect.Tests/GarminInspect.Tests.csproj" />
     <Project Path="tests/GarminStage.Tests/GarminStage.Tests.csproj" />
   </Folder>

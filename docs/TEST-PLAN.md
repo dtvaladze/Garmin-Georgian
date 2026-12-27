@@ -5,7 +5,8 @@
 | A. Read-only inspection | Your go-ahead and the watch on USB | Done |
 | B. Offline build | Exported `006-D8945-50.fnt` from this watch | Done. Preview approved by the owner on 2026-12-26 |
 | C. One-file experiment | [Every recovery condition](RECOVERY.md#conditions-before-any-write), then your approval of that exact file | Done four times: [results](#c-one-file-experiment) |
-| D. Acceptance | Georgian visible after C | Started. A restore and several views are open |
+| D. Acceptance | Georgian visible after C | Started. All 33 letters and a restore pass; several views are open |
+| E. The Windows app on the watch | The finished app, and your approval of each write | Step 1 passed on 2026-12-27 |
 
 The project is not a success until D passes on the real watch.
 
@@ -129,13 +130,28 @@ Run every message in every view, then again after a restart.
 | `ქართული ანბანი` | Word spacing |
 | `ᲒᲐᲛᲐᲠᲯᲝᲑᲐ` | Mtavruli capitals |
 | `თბილისი 123 ABC 🙂` | Mixed script, digits, emoji |
-| `აბგდევზთიკლმნოპჟრსტუფქღყშჩცძწჭხჯჰ` | All 33 modern letters |
+| `აბგდევზთიკლმნოპჟრსტუფქღყშჩცძწჭხჯჰ` | All 33 modern letters. **Passed** in the WhatsApp pop-up (photo, 2026-12-27) |
 | `TEST BANK: ბარათი *0000, თანხა 12.34 GEL, 12.34 ₾` | Synthetic banking style, no real data |
 | A message of 500+ characters | Wrapping and scrolling |
 
 - **Apps:** iMessage/SMS, WhatsApp, Messenger. **Also:** a contact with a Georgian name, and an incoming call from it.
 - **Views:** pop-up, opened message, notification history.
 - **No regressions:** Latin, Cyrillic, emoji, watch faces, menus, starting an activity.
-- **Restore proven:** the original goes back, its hash matches after a restart, and Georgian shows as before. Installing again
-  afterwards needs a new approval.
+- **Restore proven: passed** for `006-D8945-64` on 2026-12-27. The original's hash matches after a restart, and Georgian still shows in the pop-up.
 - **Firmware updates:** record what happens when one arrives. Never force one.
+
+## E. The Windows app on the watch
+
+Step 1 passed on 2026-12-27 ([result](PROGRESS.md#the-windows-app)). Writing has only been tested on simulated watches. Steps 2 and 3 each need your
+approval first.
+
+| Step | Expected |
+|---|---|
+| 1. **Read watch**, then **Back up** (reads only) | Three fonts "Georgian", 64 fonts saved, the three originals recovered with the SHA-256 in [PROGRESS.md](PROGRESS.md#the-build) |
+| 2. **Restore** all three originals, one restart, **Read watch** | Three times "Garmin original"; a test message shows diamonds again |
+| 3. **Write Georgian**, one restart, **Read watch** | Three times "Georgian"; title, message text and sender show Georgian |
+
+- **If only one font loads per restart:** set `Rules.FontsPerRestart` to 1, build again and repeat, with approval.
+- **If the second copy is refused:** do not restart. Read the watch; then decide together whether to load or remove the first copy.
+- **Stop and ask if** the app says "Do not restart the watch", or the watch behaves oddly.
+- At the end the owner reads all Georgian texts and uses the app once without help.

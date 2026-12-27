@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <!-- The linked FakeWatch has switches that only the other test project uses. -->
+    <NoWarn>$(NoWarn);CS0649;WPF0001</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" Version="6.0.4" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+    <Using Include="System.IO" />
+    <None Include="Data\*.dat" CopyToOutputDirectory="PreserveNewest" />
+    <Compile Include="..\GarminStage.Tests\FakeWatch.cs" Link="FakeWatch.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\app\GarminGeorgian.Core\GarminGeorgian.Core.csproj" />
+    <ProjectReference Include="..\..\app\GarminGeorgian\GarminGeorgian.csproj" />
+  </ItemGroup>
+
+</Project>

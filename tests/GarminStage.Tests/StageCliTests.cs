@@ -57,7 +57,31 @@ public class StageCliTests
         int code = StageCli.Run([],() => throw new InvalidOperationException(),
             _ => throw new InvalidOperationException(),(_,_) => throw new InvalidOperationException(),output,output);
         Assert.Equal(1,code);
-        Assert.Contains("PART must be 006-D8945-50 or 006-D8945-64 or 006-D8945-13 or 006-D8945-46.",output.ToString());
+        Assert.Contains("PART must be 006-D8945-50 or 006-D8945-13 or 006-D8945-46.",output.ToString());
+        Assert.DoesNotContain("006-D8945-64",output.ToString());
+    }
+
+    [Fact]
+    public void RemovedPartIsAUsageErrorBeforeAnyIO()
+    {
+        using var output = new StringWriter();
+        int code = StageCli.Run(["install","--part","006-D8945-64","--file",Path],
+            () => throw new InvalidOperationException(),_ => throw new InvalidOperationException(),
+            (_,_) => throw new InvalidOperationException(),output,output,openFile:_ => throw new IOException(Path));
+        Assert.Equal(1,code);
+        Assert.DoesNotContain("006-D8945-64",output.ToString());
+        Assert.DoesNotContain("SECRET",output.ToString());
+    }
+
+    [Fact]
+    public void OtherSoftwareIsRefusedEvenWithApproval()
+    {
+        watch.Manifest(software:"1705");
+        Assert.DoesNotContain("--approve",Run(2,"install","--part",Part,"--file",Path));
+        Assert.Contains("software",Run(2,"install","--part",Part,"--file",Path,"--approve",Install),
+            StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("write",watch.Sessions);
+        Assert.Equal(0,watch.Creates);
     }
 
     [Fact]
@@ -125,6 +149,53 @@ public class StageCliTests
     }
 
     [Theory]
+    [InlineData("other part")]
+    [InlineData("wrong hash")]
+    [InlineData("short")]
+    [InlineData("trailing byte")]
+    [InlineData("unreadable")]
+    public void DiscardFileMustBeApproved(string fault)
+    {
+        watch.Put(Waiting,Name,Build);
+        switch (fault)
+        {
+            case "other part": local = SecondBuild; break;
+            case "wrong hash": local = new byte[Original.Length]; break;
+            case "short": local = Build[..^1]; break;
+            case "trailing byte": local = [.. Original,0]; break;
+            case "unreadable": fileError = new UnauthorizedAccessException(Path); break;
+        }
+        Assert.Contains("SHA-256",Run(2,"discard","--part",Part,"--file",Path,"--approve",Discard));
+        Assert.Equal(1,files);
+        Assert.Equal(0,lists);
+        Assert.Empty(watch.Sessions);
+        Assert.Equal(0,watch.Deletes);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void DiscardChecksThePrefixAgainstTheSuppliedFile(bool original)
+    {
+        byte[] known = original ? Original : Build;
+        watch.Put(Waiting,Name,known[..^1]);
+        Assert.DoesNotContain("--approve",Run(2,"discard","--part",Part));
+        local = original ? Build : Original;
+        Run(2,"discard","--part",Part,"--file",Path,"--approve",Discard);
+        local = known;
+        string text = Run(0,"discard","--part",Part,"--file",Path);
+        Assert.Contains("--approve " + Discard,text);
+        Assert.Equal(2,files);
+        Assert.DoesNotContain("write",watch.Sessions);
+        Assert.Equal(0,watch.Deletes);
+        Run(0,"discard","--part",Part,"--file",Path,"--approve",Discard);
+        Assert.Equal(3,files);
+        Assert.Equal(Path,openedPath);
+        Assert.Equal(1,watch.Deletes);
+        Assert.Equal(0,watch.Creates);
+    }
+
+    [Theory]
     [InlineData("install")]
     [InlineData("restore")]
     [InlineData("discard")]
@@ -175,7 +246,8 @@ public class StageCliTests
             Assert.Equal(name,watch.Objects[Waiting].Name);
             Assert.Equal(local,watch.Data[Waiting]);
         }
-        Assert.DoesNotContain(Imported,watch.Reads);
+        if (step == "discard") Assert.DoesNotContain(Imported,watch.Reads);
+        else Assert.Contains(Imported,watch.Reads);
         Assert.Equal(Build,watch.Data[Imported]);
     }
 
@@ -227,7 +299,10 @@ public class StageCliTests
     [InlineData("install --file A --allow-unexpected")]
     [InlineData("restore --allow-unexpected --file A --allow-unexpected")]
     [InlineData("discard --allow-unexpected")]
-    [InlineData("discard --file A")]
+    [InlineData("discard --file")]
+    [InlineData("discard --file A --file B")]
+    [InlineData("discard --file A --approve X")]
+    [InlineData("discard --interrupted")]
     [InlineData("discard --approve")]
     [InlineData("discard --approve X --approve Y")]
     [InlineData("discard --approve SECRET")]
