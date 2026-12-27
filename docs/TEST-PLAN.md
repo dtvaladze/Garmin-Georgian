@@ -6,7 +6,7 @@
 | B. Offline build | Exported `006-D8945-50.fnt` from this watch | Done. Preview approved by the owner on 2026-12-26 |
 | C. One-file experiment | [Every recovery condition](RECOVERY.md#conditions-before-any-write), then your approval of that exact file | Done four times: [results](#c-one-file-experiment) |
 | D. Acceptance | Georgian visible after C | Started. All 33 letters and a restore pass; several views are open |
-| E. The Windows app on the watch | The finished app, and your approval of each write | Step 1 passed on 2026-12-27 |
+| E. The Windows app on the watch | The finished app, and your approval of each write | Passed on 2026-12-27, done by the owner: [results](#e-the-windows-app-on-the-watch) |
 
 The project is not a success until D passes on the real watch.
 
@@ -142,8 +142,8 @@ Run every message in every view, then again after a restart.
 
 ## E. The Windows app on the watch
 
-Step 1 passed on 2026-12-27 ([result](PROGRESS.md#the-windows-app)). Writing has only been tested on simulated watches. Steps 2 and 3 each need your
-approval first.
+**All three steps passed on 2026-12-27**, done by the owner ([result](PROGRESS.md#the-windows-app)). The owner reported the labels of both steps and a readable message
+after step 3, but not whether diamonds showed after step 2, nor the sender's screen separately. Repeating step 2 or 3 needs your approval first.
 
 | Step | Expected |
 |---|---|

@@ -17,3 +17,5 @@ __pycache__/
 /docs/evidence/*.jpeg
 /docs/evidence/*.png
 /docs/evidence/*.heic
+# Local secrets written by `elevenlabs onboard`
+/.env

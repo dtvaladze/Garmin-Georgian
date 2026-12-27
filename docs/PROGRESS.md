@@ -15,18 +15,19 @@ Each text size uses its own Korean font, and we added Georgian to these:
 **A restore works on this watch.** [Verified] Garmin's original `006-D8945-64` was copied back on 2026-12-26 at 23:58 UTC. After a restart the font has the
 original's size and SHA-256 `76f6669f…`, contains no Georgian, and no waiting file is left. The pop-up still draws Georgian.
 
-The last reading (2026-12-27, 09:48 UTC, by the Windows app): `-50`, `-13` and `-46` have our builds' SHA-256, the other 61 fonts equal the backup.
+The last comparison of all fonts, before the app's test (2026-12-27, 09:48 UTC, by the Windows app): `-50`, `-13` and `-46` have our builds' SHA-256, the other 61 fonts equal the backup.
 
 **Not done yet, so the project is not finished:** photos of the first screen with the large icon, the opened message and the notification list; long
 messages; iMessage or SMS, and Messenger with the final fonts ([acceptance](TEST-PLAN.md#d-acceptance)).
 
-**Next action:** with the owner's approval, restore the three originals with the [Windows app](#the-windows-app), then write the Georgian fonts again
-([steps](TEST-PLAN.md#e-the-windows-app-on-the-watch)). **Owner:** look at those views and report any
-diamonds.
+**The Windows app passed its first real test** (owner, 2026-12-27, [steps](TEST-PLAN.md#e-the-windows-app-on-the-watch)). It put Garmin's three originals back, then
+wrote the three Georgian fonts again, with one restart each time. Afterwards the owner read three times "Georgian" and says a Georgian message is readable
+[Reported]. Every copy was read back identical before its restart [Verified by the app's log].
+**Next action:** nothing on the watch. The owner updates the text of the v1.0.0 release page and decides about publishing the ads. **Owner:** report any diamonds in the views above.
 
-All 64 fonts are copied twice with identical checksums ([baseline](evidence/baseline-amoled50.md)). Five copies were
-ever made to the watch, all on 2026-12-26: the Georgian `006-D8945-50` at 19:10 UTC, `-64` at 22:50, `-13` at 23:21 and `-46` at 23:39, and Garmin's
-original `-64` at 23:58.
+All 64 fonts are copied twice with identical checksums ([baseline](evidence/baseline-amoled50.md)). `garmin-stage` made
+five copies, all on 2026-12-26: the Georgian `006-D8945-50` at 19:10 UTC, `-64` at 22:50, `-13` at 23:21 and `-46` at 23:39, and Garmin's
+original `-64` at 23:58. The app made six on 2026-12-27: the three originals at 12:38 UTC and the three Georgian fonts at 12:43 UTC.
 
 ## Status
 
@@ -37,7 +38,7 @@ original `-64` at 23:58.
 | 2. Root cause | **Done** as far as possible without a change to the watch |
 | 3. Offline proof of concept | **Done** |
 | 4. Device experiment | **Worked** for the title line (`-50`) and the message text (`-13`). `-46` loaded, seen by the owner only. `-64` was the wrong font |
-| 5. Acceptance and product | Started: first real messages, all 33 letters and a restore pass. Other views are open. The Windows app has read the watch and backed it up; it has not written yet |
+| 5. Acceptance and product | Started: first real messages, all 33 letters and a restore pass. Other views are open. The Windows app has read, backed up, restored and written the watch |
 
 ## Done
 
@@ -85,12 +86,13 @@ people with the same watch. [Design](superpowers/specs/2026-12-27-windows-app-de
 - **First use on the watch, reading only** (owner, 2026-12-27, 09:48 UTC): it saved 64 fonts, 244,253,291 bytes. Compared byte for byte with both exports of
   2026-12-26: 61 identical; `-50`, `-13` and `-46` are our Georgian builds; the originals the app recovered from them equal Garmin's. No file was waiting, and
   the reports hold no serial number, unit ID or device path [Verified].
-- **It has not written to a watch yet.** Unknown: whether the watch loads three waiting fonts in one restart, and whether a waiting file keeps its handle between two
-  connections. If it does not, the second copy is refused before anything is sent.
+- **First writes on the watch** (owner, 2026-12-27): Restore at 12:38 UTC, Write at 12:43 UTC, three fonts each. The watch loads three waiting fonts in one
+  restart, and the second and third copy were accepted, so `Rules.FontsPerRestart` stays 3. After the second restart the
+  owner read three times "Georgian", and a message is readable [Reported]. No export was made after the test, so the other 61 fonts were not compared again.
 
 ## Runs on the watch
 
-All read-only, except the five approved copies. Runs 1 to 14 on 2026-12-26 (UTC), run 15 on 2026-12-27; runs 1 to 4 were partial (exit code 6). Reports are in `work/inspect/`.
+All read-only, except the approved copies and the owner's own use of the app. Runs 1 to 14 on 2026-12-26 (UTC), run 15 on 2026-12-27; runs 1 to 4 were partial (exit code 6). Reports are in `work/inspect/`.
 
 | Run | Result | Conclusion |
 |---|---|---|
@@ -113,6 +115,8 @@ All read-only, except the five approved copies. Runs 1 to 14 on 2026-12-26 (UTC)
 | 14 | 23:58 UTC, just before the restore. Same result as run 13 | Verified: our `-64` was still loaded |
 | Restore | The approved copy of Garmin's original `-64`, 23:58 UTC, exit code 0 | Verified: read back identical. The effect needs a restart |
 | 15 | 00:04 UTC, after the fifth restart, exit code 0. `-64` has the original's SHA-256, is hidden and read-only; no `.tmp` left | **Verified: a restore works on this watch.** 61 fonts equal the backup, our other three are unchanged |
+| App: Restore | Owner, 2026-12-27, 12:38 UTC. `-50`, `-13` and `-46` copied in 15 seconds, then one restart. Owner: "all three say Garmin original" | Each copy read back identical [Verified by the app's log]. All three loaded in one restart [Reported; the log agrees: the app writes Georgian only over a loaded original, with nothing waiting, and it then wrote all three] |
+| App: Write | Owner, 12:42 to 12:43 UTC. The three Georgian builds copied in 15 seconds | Each copy read back identical [Verified by the app's log]. After one restart the owner says: "all three say Georgian, message is readable" [Reported] |
 
 **Why Windows refused in run 4 is unknown.** Upstream opens such files through the same Windows call, but it connects with write access and first
 lists the whole storage (`0x1007`). Options:
@@ -163,7 +167,10 @@ Verified on the watch: read-only opening, finding all hidden fonts, and reading 
 | Published on GitHub at the owner's request (2026-12-27), without Garmin fonts, exports or photos | The repository is public | Published files can be copied by anyone, even if deleted later |
 | `garmin-stage discard` removes a waiting file only if its content is ours (2026-12-27) | The name alone does not prove who made it | A damaged copy that is not the beginning of a known file cannot be removed with our programs |
 | The app's window is drawn without the graphics card (2026-12-27) | With it, the window stayed white on the owner's PC (one NVIDIA card), and so did a tiny test program. Cause in Windows or the driver not known | None noticed: the window is small and still |
-| The app can be downloaded from GitHub's Releases page, at the owner's request (2026-12-27) | GitHub builds it from the tagged source, so no local file gets in. Marked as an early version, because it has not written to a real watch yet | Strangers can use it. It refuses other models, changes only known fonts and asks before every write |
+| The app can be downloaded from GitHub's Releases page, at the owner's request (2026-12-27) | GitHub builds it from the tagged source, so no local file gets in. Marked as an early version until the app passed its test on the owner's watch the same day | Strangers can use it. It refuses other models, changes only known fonts and asks before every write |
+| Facebook ads are in `ads/facebook`, made with ElevenLabs at the owner's request (2026-12-27): six pictures, one video, texts. Only on the owner's PC: not published, not in the repository | Each one names the model and says "unofficial". They waited for the app's test on a real watch, which passed the same day; "early version" was then removed | An ad for something shown to work on one watch only |
+| The ElevenLabs key is only in `.env`, which Git ignores. The app and its tools do not use it | Only the ads needed it | None |
+| Restore and Write tested with the app on the owner's watch (2026-12-27). First declined, then the owner asked how to test | The app is public and the ads promise that it works | The watch has no Georgian between the two restarts |
 | The app copies up to three fonts before one restart | Fewer restarts. Every copy is still checked by itself | If the watch loads only one, `Rules.FontsPerRestart` becomes 1 |
 
 ## Blockers and open questions

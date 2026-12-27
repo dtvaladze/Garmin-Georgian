@@ -1,9 +1,9 @@
 # Recovery and its limits
 
-**Four installations and one restore have been approved and performed.** The installations: the Georgian builds of `006-D8945-50`, `-64`, `-13` and `-46`, all on 2026-12-26. Each approval
+**With `garmin-stage`, four installations and one restore have been approved and performed.** The installations: the Georgian builds of `006-D8945-50`, `-64`, `-13` and `-46`, all on 2026-12-26. Each approval
 also covers restoring Garmin's original of that font. Garmin's original `006-D8945-64` was
-copied back the same day, and after a restart the watch had it again. Every other write stays blocked until the
-conditions below are met for it.
+copied back the same day, and after a restart the watch had it again. On 2026-12-27 the owner used the Windows app to put the originals of `-50`, `-13` and `-46`
+back and to write their Georgian versions again. Every other write stays blocked until the conditions below are met for it.
 
 ## What we can and cannot back up
 
@@ -23,7 +23,8 @@ All three steps are shown on our watch, an Instinct 3 AMOLED 50 mm with software
 **A restore works.** On 2026-12-26 the installed Georgian `006-D8945-64.fnt` was replaced by Garmin's original, copied as `.tmp`. After a restart the
 font had the original's size and SHA-256 again. [Verified] Limits of this result:
 
-- It was done once, for one font, on one watch and one software version.
+- One watch and one software version. The check by SHA-256 was done for this one font.
+- The app's restore of the other three (2026-12-27) loaded in one restart, by the owner's reading of the app: three times "Garmin original". [Reported]
 - `-64` is a font for which Garmin's catalog has no matching checksum. The file is the one read from this watch before any change.
 - On a Venu 2, upstream reports the same for another font. [Reported]
 
@@ -37,7 +38,7 @@ imported font would leave nothing to fall back on.
 
 | Risk | What we know |
 |---|---|
-| Restore fails | It worked once on this watch. Another model or software version may behave differently. |
+| Restore fails | It worked twice on this watch: one font, then three together. Another model or software version may behave differently. |
 | Slow or frozen first start | The Solar project saw a blank or frozen screen for a few minutes with about 13 MB of new fonts. `006-D8945-50` is 2.6 MB, `006-D8945-64` 4.0 MB. |
 | Cable pulled or crash during a copy | A partial `.tmp` could be left behind and imported at the next restart. |
 | Korean text damaged | The candidate file holds the Korean letters for this text size. The build leaves them unchanged. |
@@ -53,13 +54,13 @@ imported font would leave nothing to fall back on.
 | 4 | Build keeps every original character and passes the offline checks | Met: `tools/build_georgian.py`, confirmed by a second reader | Met: the same |
 | 5 | Enough free space on the watch | Met: 2.1 GB free on 2026-12-26; the file has 2.6 MB | Met: 2.1 GB free; the file has 4.0 MB |
 | 6 | Write and restore steps written down and rehearsed on a fake watch | Met: [the steps](#the-steps), rehearsed by the tests in `tests/GarminStage.Tests` | Met: the same tool and tests |
-| 7 | Owner approves, by file name, the write **and** the matching restore | Met on 2026-12-26. Copy used; restore not used, still available | Met on 2026-12-26. Copy and restore both used; this font can no longer be written |
+| 7 | Owner approves, by file name, the write **and** the matching restore | Met on 2026-12-26. Used. The owner restored and rewrote it with the app on 2026-12-27; an agent needs a new approval for either | Met on 2026-12-26. Copy and restore both used; this font can no longer be written |
 
 **`006-D8945-13`**: conditions 1, 2, 4, 5 and 6 are met as for `-64`. Condition 3 has the same gap: the catalog has only 2.20, the
-watch has 2.30; the size equals report #33. Condition 7 was met on 2026-12-26; copy used, restore still available.
+watch has 2.30; the size equals report #33. Condition 7 was met on 2026-12-26 and is used up, as for `-50`.
 
 **`006-D8945-46`**: conditions 1, 2, 4, 5 and 6 are met as for the others; the file has 5.3 MB. Condition 3 is met: its MD5 equals
-Garmin's catalog. Condition 7 was met on 2026-12-26; copy used, restore still available.
+Garmin's catalog. Condition 7 was met on 2026-12-26 and is used up, as for `-50`.
 
 **Inside the Windows app** condition 2 is simpler: one backup is enough, because the app accepts an original only with the exact SHA-256 above. If the
 watch already holds a Georgian version, the app gets the original back by removing the added letters; the result must have that SHA-256 too.
@@ -86,8 +87,8 @@ $original = "work\inspect\20261226-163903\fonts\$part.fnt"
 | `006-D8945-13` | `install-006-D8945-13-a32fc42bd27b` | `restore-006-D8945-13-9e352b5e6643` |
 | `006-D8945-46` | `install-006-D8945-46-0342d956af12` | `restore-006-D8945-46-f245b54ddab8` |
 
-One font per restart with this tool; it refuses to copy while any other file is waiting. The app can copy all three before one restart. That the
-watch loads three at once is **not proven yet**. `006-D8945-64` is back to its original and can no longer be written.
+One font per restart with this tool; it refuses to copy while any other file is waiting. The app copies all three before one restart, and the
+watch loaded all three both times (owner, 2026-12-27). [Reported] `006-D8945-64` is back to its original and can no longer be written.
 
 **Install**
 

@@ -13,7 +13,7 @@ Not finished: opened messages, the notification list and long messages are not t
 **[ჩამოტვირთეთ GarminGeorgian.exe](https://github.com/dtvaladze/Garmin-Georgian/releases/download/v1.0.0/GarminGeorgian.exe)** · [სახელმძღვანელო](docs/APP-GUIDE.md#ქართული)
 
 - Only for the **Instinct 3 AMOLED 50 mm**. It reads the watch, backs up its fonts, writes the Georgian fonts and puts the originals back.
-- **Early version:** reading and backing up worked on a real watch. Writing and restoring with the app are tested only on simulated watches so far. Use it at your own risk.
+- **Tested on one real watch** (software 16.12): backing up, putting the originals back and writing Georgian all worked. It is unofficial; use it at your own risk.
 - It is not digitally signed, so Windows may warn about an unknown publisher: **More info → Run anyway**. Download it only from this project.
 
 GitHub builds the file from the source in this repository ([release.yml](.github/workflows/release.yml)). All versions: [Releases](https://github.com/dtvaladze/Garmin-Georgian/releases).
@@ -43,7 +43,7 @@ GitHub builds the file from the source in this repository ([release.yml](.github
 
 - The inspector opens the watch read-only and contains no code that writes to it. The font tools never touch a watch.
 - Two programs can write: the Windows app in `app/`, and `garmin-stage` for repairs. Both can copy only six known files: three Georgian fonts and their
-  originals, by SHA-256. Undoing worked in one test, with one font. The app has read and backed up a real watch, but **has not written to one yet**. See [Progress](docs/PROGRESS.md) for what it has done on the real watch.
+  originals, by SHA-256. On the owner's watch the app put all three originals back and then wrote the Georgian fonts again, with one restart each time ([Progress](docs/PROGRESS.md)).
 - Every write needs your confirmation.
 - Tested on one watch only: Instinct 3 AMOLED 50 mm, software 16.12. Both refuse other models. `garmin-stage` also refuses other versions; the app warns and asks before it writes or restores. Use it at your own risk.
 - Garmin's fonts are not in this repository. Keep your own exports and builds in `work/`, which Git ignores, and do not share them.
